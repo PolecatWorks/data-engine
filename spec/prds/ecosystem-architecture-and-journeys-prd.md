@@ -114,13 +114,14 @@ sequenceDiagram
 
 ---
 
-## Related PRDs Across the Ecosystem
-- [Backend Foundations PRD](./backend-foundations-prd.md)
+## Related PRDs & Architecture Docs
+- [Backend Foundations Architecture](../architecture/backend-foundations.md)
 - [Universal Connectors, Schema Profiling & Autonomous Semantic Discovery PRD](./data-connectors-profiling-prd.md)
 - [Federated Compute, Python Sandbox & Cryptographic Provenance PRD](./compute-sandbox-provenance-prd.md)
 - [REST BREAD & MCP Service PRD](./data-engine-mcp-api-prd.md)
 - [Angular Native Federation MFE & Bidirectional Shared Canvas PRD](./mfe-frontend-canvas-prd.md)
-- [GitHub CI, Multi-Arch Docker Publish & Ephemeral Integration Testing PRD](./ci-cd-container-integration-prd.md)
+- [GitHub CI, Multi-Arch Docker Publish & Ephemeral Integration Testing](../architecture/ci-cd-container-integration.md)
 - [Validation Datasets, Benchmark Harness & Chaos Seeding PRD](./validation-datasets-and-benchmark-prd.md)
 - [Statistical Analytics Engine, Diagnostics & Statistical Traps PRD](./statistical-analytics-engine-prd.md)
 - [Data Visualizations & Semantic Relationship Topology PRD](./data-visuals-and-semantic-topology-prd.md)
+- [Keycloak Service Auth Contract](../architecture/keycloak-service-auth-contract.md)

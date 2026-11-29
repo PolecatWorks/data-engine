@@ -1,7 +1,10 @@
-# Data-Engine Keycloak Client Claims, Sandbox Security & Service Auth PRD
+# Architecture Contract: Data-Engine Keycloak Client Claims, Sandbox Security & Service Auth
+
+> [!NOTE]
+> **Canonical Ecosystem Contract**: Ecosystem-wide OIDC/PKCE login, realm groups (`DataAgentAdmins`, `DataAgentUsers`), and token broadcast are canonically owned by **`PolecatWorks/Mfe-shell`** (`spec/architecture/keycloak-oidc-and-claims-contract.md`). This document defines the **Data-Engine** service-specific JWKS validation, `data-engine-api` roles/quotas, and M2M bindings.
 
 ## Overview
-This PRD defines the authentication, claims structure, and machine-to-machine service account policies for **Data-Engine (`de-be-container`, `de-fe-container`)**.
+This architecture contract defines the authentication, claims structure, and machine-to-machine service account policies for **Data-Engine (`de-be-container`, `de-fe-container`)**.
 
 It specifies:
 1. **Resource Server Protection (`data-engine-api`)**: Validating OIDC Bearer tokens via Keycloak JWKS for all REST, Arrow Flight, and MCP endpoints.
