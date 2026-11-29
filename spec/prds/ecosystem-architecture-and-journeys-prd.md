@@ -1,9 +1,9 @@
 # 5-Repository Ecosystem Architecture & End-to-End Journeys PRD
 
 ## Overview
-This PRD defines how **Data-Engine (`data-engine`)** integrates with the other four repositories in the PolecatWorks AI ecosystem on the shared feature track (`feat/autonomous-semantic-data-canvas-prds`):
+This PRD defines how **Data-Engine (`data-engine`)** integrates with the other four repositories in the PolecatWorks AI ecosystem:
 1. **[`Mfe-shell`](https://github.com/PolecatWorks/Mfe-shell)**: Portal Host & `@polecatworks/mfe-shared` (`SharedCanvasService` + `MfeCanvasController`).
-2. **[`Angry-agent`](https://github.com/PolecatWorks/Angry-agent)**: Conversational AI & RHS Live Shared Canvas Host (`MfeRenderer` + `MultiServerMCPClient`).
+2. **[`Angry-agent`](https://github.com/PolecatWorks/Angry-agent)**: Conversational AI & RHS Live Shared Canvas Host (`MfeRenderer` + Rust `rig-core` MCP client).
 3. **[`agent-as-data`](https://github.com/PolecatWorks/agent-as-data)**: Declarative Agent Control Plane, `SemanticSteward` / `ProvenanceDataAnalyst` Traits, Epistemic Guardrails & Skill Registry.
 4. **[`Graphrag`](https://github.com/PolecatWorks/Graphrag)**: Autonomous 3-Layer Semantic Ontology Graph & Multi-Hop Join-Path Planner.
 5. **[`data-engine`](https://github.com/PolecatWorks/data-engine)**: Universal Connectors, Statistical Profiler, Empirical Join Prober, Apache DataFusion Query Engine, Zero-Copy Arrow Python Sandbox, Cryptographic Provenance Ledger & Steward MFE Forms.

@@ -144,12 +144,12 @@ When `POST /api/v1/datasets/:id/profile` (or MCP tool `dataset_profile`) is invo
    - Approximate/exact `distinct_count` and uniqueness ratio (`is_primary_key_candidate` when `null_ratio == 0.0` and `uniqueness >= 0.999`)
    - Numeric/temporal `min`, `max`, `mean`, and `p25` / `p50` / `p75` quantiles
    - Top-$k$ most frequent categorical values (`top_values`) so AI query planners know exact enum literals (e.g., `'ACTIVE'` vs `'ACT'`).
-3. **MinHash Value Sketching**: For candidate identifier, string, and integer key columns, computes a 128-hash MinHash signature (`minhash_sketch`) to estimate Jaccard value-set similarity across columns in $O(1)$ time without full cross-table scans.
+3. **MinHash Value Sketching**: For candidate identifier, string, and integer key columns, computes a configurable MinHash signature (`minhash_sketch`, default 64 hashes in `config/default.yaml`) to estimate Jaccard value-set similarity across columns in $O(1)$ time without full cross-table scans.
 
 ---
 
 ### 3. Empirical Join Probing & Fan-Out Trap Analysis
-To prevent LLMs from hallucinating invalid joins or falling into **fan-out / chasm traps**, `data-engine` empirically validates candidate joins via `POST /api/v1/join-hypotheses/probe`:
+To prevent LLMs from hallucinating invalid joins or falling into **fan-out / chasm traps**, `data-engine` empirically validates candidate joins via `POST /api/data-engine/v1/join-hypotheses/probe`:
 
 ```mermaid
 sequenceDiagram
