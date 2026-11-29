@@ -1,17 +1,29 @@
 # Agent Workspace Guidance & Specification Rules
 
 > [!IMPORTANT]
-> **Core Workflow Rule**: **Update PRDs First** (`spec/prds/`) $\rightarrow$ **Derive Spec** (`spec/specs/`) $\rightarrow$ **Build Out** (Strict TDD Implementation).
-> Never jump directly into source code implementation without completing and validating the PRD and Spec phases first.
+> **Core Workflow Rule**:
+> - **Product & Feature Changes**: **Update PRDs First** (`spec/prds/`) $\rightarrow$ **Derive Spec** (`spec/specs/`) $\rightarrow$ **Build Out** (Strict TDD Implementation).
+> - **Architecture, Platform, IAM, CI/CD, & Pure Refactors**: **Update Architecture / Contract** (`spec/architecture/`) $\rightarrow$ **Derive Spec** (`spec/specs/`) $\rightarrow$ **Build Out**. Do **not** force non-product ops or chassis changes into `spec/prds/`.
+> Never jump directly into source code implementation without completing and validating the PRD/Architecture and Spec phases first.
 
 ## Communication & Diagramming Standards
-- **Relative Markdown Links**: Use relative Markdown links for file cross-references (e.g. `[backend-foundations-prd.md](./spec/prds/backend-foundations-prd.md)` or `[PRD Index](./spec/prds/README.md)`). Do NOT use `file:///` URLs inside Markdown files as IDE previewers cannot click them.
+- **Relative Markdown Links**: Use relative Markdown links for file cross-references (e.g. `[PRD Index](./spec/prds/README.md)` or `[PRD Template](./spec/prds/PRD_TEMPLATE.md)`). Do NOT use `file:///` URLs inside Markdown files as IDE previewers cannot click them.
 - **Mermaid Diagrams**: When describing domain concepts, system architectures, data flows, sequence flows, or process lifecycles, **always use Mermaid diagrams** (`mermaid` code blocks).
+
+## Document Taxonomy & Ownership
+
+| Document Type | Location | Owns | Lifespan |
+| :--- | :--- | :--- | :--- |
+| **PRD** | `spec/prds/` | **Why & What (Product)**: Problem statement, personas, user journeys, behavioral invariants, UX edge/error states, measurable success metrics, explicit non-goals, and risks. **Zero** Rust structs, SQL DDL, TypeScript interfaces, Angular/Tailwind classes, CLI flags, CI/CD YAML, or unit-test checklists. | Living (`draft` → `active` → `deprecated`); updated only when product behavior changes |
+| **Architecture / Contract / ADR** | `spec/architecture/` | **Cross-cutting technical & ops decisions**: CI/CD pipelines, backend chassis (`backend-foundations`), Keycloak IAM contracts, and shared protocols. Cross-repo contracts must have **one canonical owner repo**; other repos link to it rather than copy-pasting. | Living / versioned |
+| **Build Spec** | `spec/specs/` | **How (Engineering & TDD)**: Schemas, structs, endpoints, module paths, payload contracts, and unit/integration test strategies. | Ephemeral (`draft` → `complete` → `deprecated`); frozen once `complete` |
+| **Research** | `spec/research/` | Exploratory technical evaluations, benchmarks, and trade-off analyses that inform PRDs and ADRs. | Reference |
 
 ## Input Routing & Classification Rules
 - **Process & Workflow Inputs**: When the user provides feedback or instructions regarding *how we work*, development workflows, file locations, or process rules, immediately capture and document them in **[AGENTS.md](./AGENTS.md)**.
-- **Research Inputs**: When the user requests exploratory research, technology evaluations, or background analysis, document the findings in **[spec/research/](./spec/research/)**. Use these research documents to inform and synthesize content into PRDs.
-- **Product, Concept, & Feature Inputs**: When the user provides feedback or instructions regarding *what the system does*, new concepts, data models, or product capabilities, guide and capture those inputs into **[spec/prds/](./spec/prds/)**.
+- **Research Inputs**: When the user requests exploratory research, technology evaluations, or background analysis, document the findings in **[spec/research/](./spec/research/)**. Use these research documents to inform and synthesize content into PRDs or Architecture docs.
+- **Architecture, Platform, & Ops Inputs**: When the user provides feedback or instructions regarding CI/CD pipelines, backend foundations/chassis, Keycloak IAM contracts, or pure engineering refactors, capture them in **`spec/architecture/`** (not `spec/prds/`).
+- **Product, Concept, & Feature Inputs**: When the user provides feedback or instructions regarding *what the system does for users*, new domain concepts, or product capabilities, guide and capture those inputs into **[spec/prds/](./spec/prds/)** using **[PRD_TEMPLATE.md](./spec/prds/PRD_TEMPLATE.md)**.
 
 ---
 
@@ -22,14 +34,17 @@ flowchart TD
     A[User Input / Request] --> B{Input Classification?}
     B -->|Process / Workflow Rule| C[Update AGENTS.md]
     B -->|Exploratory Research| D[Build Research Notes in spec/research/]
+    B -->|Architecture / Platform / Ops| P[Update Architecture / ADR in spec/architecture/]
     B -->|Product / Feature / Concept| E[Review & Update PRDs in spec/prds/]
     D -->|Synthesize & Formalize| E
+    D -->|Technical Trade-offs| P
     E --> F{PRD Too Long or Multi-Concept?}
     F -->|Yes| G[Refactor into Separate Focused PRDs]
-    F -->|No| H[Consistency & Detail Validation]
+    F -->|No| H[PRD Quality Gate & Consistency Check]
     G --> H
     H --> I[Update spec/prds/README.md]
     I --> J[Prompt User for Confirmation to Build Specs]
+    P --> J
     J -->|User Approves| K[Create TDD Specs in spec/specs/]
     K --> L[Define Integration & Unit Test Strategies]
     L --> M[Update spec/specs/README.md]
@@ -39,23 +54,28 @@ flowchart TD
 ### Research Phase (`spec/research/`)
 1. **Build Research Base**: When research is requested, store technical evaluations, trade-offs, and exploratory findings in `spec/research/`.
 2. **Indexing**: Update [spec/research/README.md](./spec/research/README.md) using relative links whenever a research document is created or updated.
-3. **Synthesis**: Review research findings with the user and use them to construct or refine persistent PRDs in `spec/prds/`.
+3. **Synthesis**: Review research findings with the user and use them to construct or refine persistent PRDs in `spec/prds/` or Architecture docs in `spec/architecture/`.
 
 ### Phase 1: Feature Evaluation & PRD Management (`spec/prds/`)
-1. **Review Existing PRDs**: When a new feature or capability is requested, first review existing PRDs in `spec/prds/` to determine if it fits within an existing PRD or warrants a new one.
-2. **Modular PRD Structure**: If a PRD becomes too long or begins covering multiple distinct domain concepts, refactor it into separate, focused PRDs.
-3. **Consistency & Detail Check**: Verify that new PRD requirements contain sufficient detail and do not contradict existing features or architectural objectives.
-4. **Pattern & Journey Sync**: Whenever implementation updates alter design patterns, database constraints, or end-to-end user journeys, immediately sync and update the corresponding PRD files in `spec/prds/`.
-5. **User Confirmation**: Once PRDs are updated/created and validated, **explicitly ask the user** if they wish to proceed to creating build spec files (`spec/specs/`).
+1. **Review Existing PRDs**: When a new product capability is requested, first review existing PRDs in `spec/prds/` to determine if it fits within an existing PRD or warrants a new one.
+2. **Use the Canonical Template**: All new or substantially updated PRDs MUST follow **[spec/prds/PRD_TEMPLATE.md](./spec/prds/PRD_TEMPLATE.md)** — including metadata (`Status`, `Owner`, `Last Updated`, `Related Specs`), Problem Statement, Personas & Access, Core Capabilities & User Journeys, Product Invariants & UX Edge/Error States, Measurable Success Metrics, Explicit Non-Goals, Risks/Trade-offs/Open Questions, and Cross-Repo Boundaries.
+3. **PRD Status Lifecycle (`draft` -> `active` -> `deprecated`)**:
+   - **`draft`**: Actively being authored or refined prior to implementation.
+   - **`active`**: Represents current product truth. Updated only when product behavior, journeys, or invariants change.
+   - **`deprecated`**: Superseded or retired capability; preserved with a pointer to its replacement.
+4. **Strict PRD Boundary (No Implementation Leakage)**: PRDs MUST NOT contain Rust structs, SQL DDL, TypeScript interfaces, Angular/Tailwind classes, CLI flags, CI/CD YAML, or unit-test checklists. Keep implementation mechanics in `spec/specs/` and platform/ops standards in `spec/architecture/`.
+5. **Modular PRD Structure**: Target ~100–200 lines per focused PRD. If a PRD becomes too long or begins covering multiple distinct domain concepts, split it into focused PRDs.
+6. **Product Behavior Sync**: Whenever implementation updates alter user-facing behavior, domain invariants, or end-to-end journeys, sync the corresponding PRD in `spec/prds/`. (Pure internal refactors or schema tweaks stay in `spec/specs/` / `spec/architecture/`.)
+7. **User Confirmation**: Once PRDs are updated/created and validated against the PRD Quality Gate, **explicitly ask the user** if they wish to proceed to creating build spec files (`spec/specs/`).
 
 ### Phase 2: Specification & TDD Test Planning (`spec/specs/`)
-1. **Drive TDD Execution**: Spec files in `spec/specs/` are derived from PRDs to serve as definitions for a Test-Driven Development (TDD) build process.
+1. **Drive TDD Execution**: Spec files in `spec/specs/` are derived from PRDs or Architecture docs to serve as definitions for a Test-Driven Development (TDD) build process.
 2. **Spec Status Lifecycle (`draft` -> `complete` -> `deprecated`)**:
    - **`draft`**: Spec is actively being authored or refined prior to implementation. Modifications are allowed **only** while in `draft` status.
    - **`complete`**: Marked once the spec features and tests are fully implemented. **A complete spec cannot be modified** except to transition its status to `deprecated`.
    - **`deprecated`**: Marked when a historical spec is superseded by a newer spec. Preserved for auditability.
 3. **Clear Test Strategy**: Every spec file must clearly define:
-   - Expected operational outcomes and payload contracts.
+   - Expected operational outcomes, schemas/structs, and payload contracts.
    - Comprehensive test strategy (prioritizing integration tests alongside unit tests).
 4. **Preservation**: Spec files are preserved in `spec/specs/` to maintain historical auditability of what was built and why design choices evolved.
 5. **Indexing & Linking**: Always update `spec/prds/README.md` and `spec/specs/README.md` using relative Markdown links whenever PRDs or specs are added or modified.
