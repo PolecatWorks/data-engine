@@ -89,10 +89,10 @@ flowchart TD
   - `buildcacherelease`: Runs `cargo chef cook --release --recipe-path recipe.json` to cache compiled release dependencies.
   - `build`: Copies source tree, executes **`RUN cargo test -- --test-threads=1`** to enforce unit test verification inside the container build, and compiles the release binary via `RUN cargo build --release`.
 - **Runtime Image (`debian:bookworm-slim`)**:
-  - Installs minimal runtime libraries (`libssl3`, `ca-certificates`, `bubblewrap`) plus an isolated Python 3 virtualenv (`/opt/sandbox-venv` with `pyarrow` and `polars`) for zero-copy Arrow sandbox execution.
-  - Copies the compiled binary (`/usr/local/bin/de-be-container`) and default configuration/migrations.
-  - Executes **`RUN /usr/local/bin/de-be-container --help`** at build time to verify dynamic library linkage and binary execution on the target architecture (`amd64` / `arm64`).
-  - Exposes ports `8080` (Axum REST & MCP) and `8079` (HaMS health & Prometheus metrics), with `ENTRYPOINT ["/usr/local/bin/de-be-container"]` and `CMD ["serve"]`.
+  - Installs minimal runtime libraries (`libssl3`, `ca-certificates`, `bubblewrap`) plus an isolated Python 3 virtualenv (`/opt/de-venv` with `numpy`, `scipy`, `statsmodels`, and `pyarrow`) for zero-copy Arrow sandbox execution.
+  - Copies the compiled binary (`/usr/local/bin/de-be`) and default configuration/migrations.
+  - Executes **`RUN /usr/local/bin/de-be --help`** at build time to verify dynamic library linkage and binary execution on the target architecture (`amd64` / `arm64`).
+  - Exposes ports `8080` (Axum REST & MCP) and `8079` (HaMS health & Prometheus metrics), with `ENTRYPOINT ["/usr/local/bin/de-be"]` and `CMD ["start"]`.
 
 #### B. Frontend MFE Container (`de-fe-container/Dockerfile`)
 - **Builder Stage (`node:22-alpine`)**:

@@ -7,7 +7,7 @@
 This architecture contract defines the authentication, claims structure, and machine-to-machine service account policies for **Data-Engine (`de-be-container`, `de-fe-container`)**.
 
 It specifies:
-1. **Resource Server Protection (`data-engine-api`)**: Validating OIDC Bearer tokens via Keycloak JWKS for all REST, Arrow Flight, and MCP endpoints.
+1. **Resource Server Protection (`data-engine-api`)**: Validating OIDC Bearer tokens via Keycloak JWKS for all REST and MCP endpoints.
 2. **Domain-Specific Client Claims**: Scoping permissions for data profiling, DataFusion SQL execution, Python sandbox execution, and lakehouse storage access under `resource_access['data-engine-api']`.
 3. **M2M Integration with Ecosystem Agents**: Authenticating requests from orchestrators (`angry-agent-sa`, `agent-as-data-sa`) via dedicated service accounts.
 4. **Zero Dev/Fake Auth Policy**: Enforcing genuine claims verification in all environments.

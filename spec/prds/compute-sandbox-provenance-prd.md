@@ -27,7 +27,7 @@ flowchart TB
         DFExec["DataFusion Physical Execution\n(Streams S3 Parquet + DB tables -> Arrow RecordBatches)"]
         ArrowShm[("Read-Only Arrow IPC Buffer\n(/dev/shm/de_run_<uuid>.arrow)")]
         Supervisor["Rust Sandbox Supervisor\n(Linux Namespaces / Seccomp / Rlimits / Timeout)"]
-        PyWorker["Isolated Python Worker\n(Zero-copy pyarrow / polars / numpy / scipy / sklearn)"]
+        PyWorker["Isolated Python Worker\n(Zero-copy pyarrow / numpy / scipy / statsmodels)"]
         ArrowOut[("Output Arrow IPC Buffer\n(/dev/shm/de_out_<uuid>.arrow)")]
     end
 
