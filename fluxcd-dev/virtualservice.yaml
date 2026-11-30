@@ -5,9 +5,7 @@ metadata:
   name: data-engine
 spec:
   hosts:
-    - aad.k8s
-    - agent-as-data.k8s
-    - ai.k8s
+    - dataagent.k8s
   gateways:
     - istio-ingress/k8s-gateway
     - mesh
