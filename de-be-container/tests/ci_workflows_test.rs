@@ -75,7 +75,7 @@ fn test_docker_publish_workflows_match_sward_warden_pattern() {
     assert!(be_yml.contains("git sparse-checkout set \"docs/rust\""));
     assert!(be_yml.contains("rollout-dev:"));
     assert!(
-        be_yml.contains("kubectl rollout restart deployment/data-engine-be -n agent-as-data-dev")
+        be_yml.contains("kubectl rollout restart deployment/data-engine-be -n data-agent-dev")
     );
     assert!(be_yml.contains("name: DE-BE CI Success"));
 
@@ -91,7 +91,7 @@ fn test_docker_publish_workflows_match_sward_warden_pattern() {
     assert!(fe_yml.contains("Apply tags to existing image"));
     assert!(fe_yml.contains("rollout-dev:"));
     assert!(fe_yml.contains(
-        "kubectl rollout restart deployment/data-engine-fe-nginx-view -n agent-as-data-dev"
+        "kubectl rollout restart deployment/data-engine-fe-nginx-view -n data-agent-dev"
     ));
     assert!(fe_yml.contains(
         "if: needs.check-paths.outputs.fe == 'true' && needs.check-paths.outputs.fe_dir_exists == 'true' && needs.check-image.outputs.exists != 'true'"
@@ -100,7 +100,7 @@ fn test_docker_publish_workflows_match_sward_warden_pattern() {
 
     let readme = fs::read_to_string(workflows_dir.join("readme.md"))
         .expect("read .github/workflows/readme.md");
-    assert!(readme.contains("agent-as-data-dev"));
+    assert!(readme.contains("data-agent-dev"));
     assert!(!readme.contains("data-engine-dev"));
 }
 
