@@ -181,3 +181,8 @@ sequenceDiagram
     Main->>HaMS: Enable Readiness Probe (db-connected = true)
     Main->>Axum: Bind :8080 with AppState & Graceful Shutdown Token
 ```
+
+---
+
+## Related Standards
+- **Hot-Reloadable Kubernetes Secrets & `hams::watcher`**: Canonically owned by `PolecatWorks/Graphrag` (`spec/architecture/secret-hot-reload-contract.md`) and implemented in `PolecatWorks/hams`. All future PostgreSQL, connector, LLM, and M2M credentials in `data-engine` MUST use directory-mounted `projected` volumes (zero `subPath`), `--secrets-dir` + `FileAdapter`, and `hams::watcher`.

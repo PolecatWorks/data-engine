@@ -45,3 +45,7 @@ This directory contains the detailed technical specifications and Test-Driven De
 
 * [16. Keycloak JWKS Authentication, Claims Gatekeeper & Service Auth (`src/auth/`)](./16-keycloak-jwks-auth-and-claims-spec.md) - `draft`
 
+## Increment 9: Hot-Reloadable Secrets & `hams::watcher` Readiness
+
+* [17. Data-Engine Secrets Plumbing, Mount Hygiene & `hams::watcher` Readiness](./17-secrets-plumbing-and-hot-reload-spec.md) - `draft`
+
