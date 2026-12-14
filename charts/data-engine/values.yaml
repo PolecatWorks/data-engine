@@ -5,21 +5,25 @@ lifecyclePort: 8079
 env: []
 livenessProbe:
   httpGet:
-    path: /api/v1/health
-    port: http-web
+    path: /hams/alive
+    port: http-lifecycle
   initialDelaySeconds: 5
   periodSeconds: 10
   timeoutSeconds: 5
   failureThreshold: 3
 readinessProbe:
   httpGet:
-    path: /api/v1/health
-    port: http-web
+    path: /hams/ready
+    port: http-lifecycle
   initialDelaySeconds: 5
   periodSeconds: 10
   timeoutSeconds: 5
   failureThreshold: 3
-lifecycle: {}
+lifecycle:
+  preStop:
+    httpGet:
+      path: /hams/stop
+      port: http-lifecycle
 initContainer:
   env: []
 resources: {}
@@ -39,7 +43,10 @@ volumes:
     configMap:
       name: '{{ include "data-engine.fullname" . }}-be'
 labels: {}
-podAnnotations: {}
+podAnnotations:
+  prometheus.io/path: /hams/metrics
+  prometheus.io/port: "8079"
+  prometheus.io/scrape: "true"
 podLabels: {}
 securityContext: {}
 nodeSelector: {}

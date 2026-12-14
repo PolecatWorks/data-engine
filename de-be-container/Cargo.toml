@@ -4,10 +4,13 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+arc-swap = "1.7"
 arrow = { version = "54.2.1", features = ["prettyprint"] }
 axum = { version = "0.8.1", features = ["macros", "tokio"] }
 clap = { version = "4.5.31", features = ["derive"] }
 figment = { version = "0.10.19", features = ["yaml", "env"] }
+figment_file_provider_adapter = "~0.1"
+hams = { git = "https://github.com/PolecatWorks/hams.git", branch = "main" }
 parquet = { version = "54.2.1", features = ["arrow"] }
 rmcp = { version = "3.5.0", features = ["server-side-http", "transport-streamable-http-server"] }
 schemars = { version = "1.2", features = ["uuid1"] }
@@ -16,6 +19,7 @@ serde_json = "1.0.139"
 sha2 = "0.10.8"
 thiserror = "2.0.11"
 tokio = { version = "1.43.0", features = ["full"] }
+tokio-util = "0.7"
 tower = { version = "0.5.2", features = ["util"] }
 tracing = "0.1.41"
 tracing-subscriber = { version = "0.3.19", features = ["env-filter"] }

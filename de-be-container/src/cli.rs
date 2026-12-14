@@ -12,6 +12,10 @@ pub struct Cli {
     #[arg(short = 'c', long = "config", default_value = "config/default.yaml")]
     pub config: PathBuf,
 
+    /// Optional directory containing file-mounted secrets for FileAdapter and live reload
+    #[arg(short = 's', long = "secrets-dir")]
+    pub secrets_dir: Option<PathBuf>,
+
     #[command(subcommand)]
     pub command: Commands,
 }
@@ -113,6 +117,7 @@ mod tests {
             cli.config,
             PathBuf::from("de-be-container/config/default.yaml")
         );
+        assert_eq!(cli.secrets_dir, None);
         assert_eq!(
             cli.command,
             Commands::SeedValidationSuite(SeedValidationSuiteArgs {
@@ -145,7 +150,34 @@ mod tests {
             .expect("parse hydrate-builtins");
         assert_eq!(cli_hydrate.command, Commands::HydrateBuiltins);
 
-        let cli_preflight = Cli::try_parse_from(["de-be", "preflight"]).expect("parse preflight");
+        let cli_preflight = Cli::try_parse_from([
+            "de-be",
+            "-c",
+            "/etc/de-be/config.yaml",
+            "-s",
+            "/etc/de-be/secrets",
+            "preflight",
+        ])
+        .expect("parse preflight with -s");
         assert_eq!(cli_preflight.command, Commands::Preflight);
+        assert_eq!(
+            cli_preflight.secrets_dir,
+            Some(PathBuf::from("/etc/de-be/secrets"))
+        );
+
+        let cli_start = Cli::try_parse_from([
+            "de-be",
+            "--config",
+            "/etc/de-be/config.yaml",
+            "--secrets-dir",
+            "/etc/de-be/secrets",
+            "start",
+        ])
+        .expect("parse start with --secrets-dir");
+        assert_eq!(cli_start.command, Commands::Start);
+        assert_eq!(
+            cli_start.secrets_dir,
+            Some(PathBuf::from("/etc/de-be/secrets"))
+        );
     }
 }

@@ -6,6 +6,20 @@ service:
   log_level: "info"
   api_prefix: "/api/data-engine/v1"
 
+hams:
+  name: "data-engine-be"
+  version: "0.1.0"
+  address: "0.0.0.0:8079"
+
+secrets_watcher:
+  name: "secrets"
+  debounce_ms: 250
+  poll_interval_seconds: 30
+  max_walk_depth: 16
+  transient_retry_delay_ms: 50
+  retry_initial_backoff_seconds: 2
+  retry_max_backoff_seconds: 60
+
 profiler:
   max_sample_rows: 100000
   top_k_values: 10
