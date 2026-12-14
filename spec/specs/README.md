@@ -47,7 +47,7 @@ This directory contains the detailed technical specifications and Test-Driven De
 
 ## Increment 9: Hot-Reloadable Secrets & `hams::watcher` Readiness
 
-* [17. Data-Engine Secrets Plumbing, Mount Hygiene & `hams::watcher` Readiness](./17-secrets-plumbing-and-hot-reload-spec.md) - `draft`
+* [17. Data-Engine Secrets Plumbing, Mount Hygiene & `hams::watcher` Readiness](./17-secrets-plumbing-and-hot-reload-spec.md) - `complete`
 
 ## Increment 10: Local Dev Port Registry, Watch Mode & Dev Proxy
 

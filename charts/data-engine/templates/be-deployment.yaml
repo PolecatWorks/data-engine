@@ -1,5 +1,11 @@
 {{- $configsha := substr 0 8 ((include "data-engine.config" . ) | sha256sum) }}
 {{- $volumesha := substr 0 8 ((include "data-engine.volumes" . ) | sha256sum) }}
+{{- $hasSecrets := false }}
+{{- range .Values.volumeMounts }}
+{{- if eq .name "secrets" }}
+{{- $hasSecrets = true }}
+{{- end }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -55,7 +61,15 @@ spec:
         - name: preflight
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
-          command: ["/usr/local/bin/de-be", "-c", "/etc/de-be/config.yaml", "preflight"]
+          command:
+            - /usr/local/bin/de-be
+            - -c
+            - /etc/de-be/config.yaml
+            {{- if $hasSecrets }}
+            - -s
+            - /etc/de-be/secrets
+            {{- end }}
+            - preflight
           {{- with .Values.initContainer.env }}
           env:
             {{- toYaml . | nindent 12 }}
@@ -65,7 +79,15 @@ spec:
         - name: be
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
-          command: ["/usr/local/bin/de-be", "-c", "/etc/de-be/config.yaml", "start"]
+          command:
+            - /usr/local/bin/de-be
+            - -c
+            - /etc/de-be/config.yaml
+            {{- if $hasSecrets }}
+            - -s
+            - /etc/de-be/secrets
+            {{- end }}
+            - start
           env:
             {{- include "data-engine.env" . | nindent 12 }}
           ports:

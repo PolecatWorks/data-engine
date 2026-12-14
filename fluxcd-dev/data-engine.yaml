@@ -28,3 +28,30 @@ spec:
       repository: ghcr.io/polecatworks/data-engine-be
       tag: main
       pullPolicy: Always
+    config:
+      database:
+        url: postgresql://cnpg-db0-cluster-rw.dbs.svc.cluster.local:5432/data_engine
+        username_file: persistence/db/connection/username
+        password_file: persistence/db/connection/password
+        role: db0_data_engine
+    volumes:
+      - name: config
+        configMap:
+          name: '{{ include "data-engine.fullname" . }}-be'
+      - name: secrets
+        projected:
+          sources:
+            - secret:
+                name: db0-data-engine-user
+                items:
+                  - key: username
+                    path: persistence/db/connection/username
+                  - key: password
+                    path: persistence/db/connection/password
+    volumeMounts:
+      - name: config
+        mountPath: /etc/de-be
+        readOnly: true
+      - name: secrets
+        mountPath: /etc/de-be/secrets
+        readOnly: true
