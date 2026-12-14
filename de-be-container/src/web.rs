@@ -884,6 +884,21 @@ mod tests {
                     log_level: "info".to_string(),
                     api_prefix: "/api/data-engine/v1".to_string(),
                 },
+                hams: crate::hams_tools::HamsSettings {
+                    name: "data-engine-be".to_string(),
+                    version: "0.1.0".to_string(),
+                    address: "0.0.0.0:8079".parse().unwrap(),
+                },
+                secrets_watcher: crate::reload::SecretsWatcherSettings {
+                    name: "secrets".to_string(),
+                    debounce_ms: 250,
+                    poll_interval_seconds: 30,
+                    max_walk_depth: 16,
+                    transient_retry_delay_ms: 50,
+                    retry_initial_backoff_seconds: 2,
+                    retry_max_backoff_seconds: 60,
+                },
+                database: None,
                 profiler: ProfilerConfig {
                     max_sample_rows: 50_000,
                     top_k_values: 5,
