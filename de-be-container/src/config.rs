@@ -509,15 +509,21 @@ mcp:
     #[test]
     fn test_repo_and_chart_default_configs_load_and_validate() {
         let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-        for rel in [
-            "config/default.yaml",
-            "../charts/data-engine/configs/config.yaml",
-        ] {
-            let path = manifest_dir.join(rel);
-            let cfg = AppConfig::load(&path, None)
-                .unwrap_or_else(|e| panic!("failed to load {rel}: {e}"));
-            assert_eq!(cfg.hams.address.port(), 8079);
-            assert_eq!(cfg.secrets_watcher.name, "secrets");
+
+        let default_cfg_path = manifest_dir.join("config/default.yaml");
+        let default_cfg = AppConfig::load(&default_cfg_path, None)
+            .unwrap_or_else(|e| panic!("failed to load config/default.yaml: {e}"));
+        assert_eq!(default_cfg.hams.address.port(), 8079);
+        assert_eq!(default_cfg.secrets_watcher.name, "secrets");
+
+        // In Docker builds (context = de-be-container/), ../charts is outside the build context.
+        let chart_cfg_path = manifest_dir.join("../charts/data-engine/configs/config.yaml");
+        if chart_cfg_path.is_file() {
+            let chart_cfg = AppConfig::load(&chart_cfg_path, None).unwrap_or_else(|e| {
+                panic!("failed to load ../charts/data-engine/configs/config.yaml: {e}")
+            });
+            assert_eq!(chart_cfg.hams.address.port(), 8079);
+            assert_eq!(chart_cfg.secrets_watcher.name, "secrets");
         }
     }
 
