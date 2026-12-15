@@ -3,9 +3,22 @@ use std::path::{Path, PathBuf};
 
 use figment::Figment;
 use figment::providers::{Env, Format, Yaml};
-use serde::{Deserialize, Serialize};
+use figment_file_provider_adapter::FileAdapter;
+use serde::{Deserialize, Deserializer, Serialize};
 use thiserror::Error;
 use tracing_subscriber::EnvFilter;
+use url::Url;
+
+use crate::hams_tools::{HamsConfigError, HamsSettings};
+use crate::reload::{SecretsWatcherConfigError, SecretsWatcherSettings};
+
+fn deserialize_trimmed_opt<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let opt = Option::<String>::deserialize(deserializer)?;
+    Ok(opt.map(|s| s.trim().to_string()))
+}
 
 #[derive(Debug, Error, PartialEq)]
 pub enum ServiceConfigError {
@@ -21,6 +34,18 @@ pub enum ServiceConfigError {
     InvalidLogLevel(String),
     #[error("service.api_prefix must start with '/', have length > 1, and not end with '/'")]
     InvalidApiPrefix,
+}
+
+#[derive(Debug, Error, PartialEq)]
+pub enum DatabaseConfigError {
+    #[error("database.url must use postgres:// or postgresql:// scheme")]
+    InvalidScheme,
+    #[error("database.username must not be empty when provided")]
+    EmptyUsername,
+    #[error("database.password must not be empty when provided")]
+    EmptyPassword,
+    #[error("database.role must be a non-empty ASCII alphanumeric/'_' identifier when provided")]
+    InvalidRole,
 }
 
 #[derive(Debug, Error, PartialEq)]
@@ -74,8 +99,20 @@ pub enum ConfigError {
     #[error("failed to load configuration: {0}")]
     Load(#[from] Box<figment::Error>),
 
+    #[error("secrets directory does not exist or is not a directory: {path}")]
+    InvalidSecretsDir { path: PathBuf },
+
     #[error(transparent)]
     Service(#[from] ServiceConfigError),
+
+    #[error(transparent)]
+    Hams(#[from] HamsConfigError),
+
+    #[error(transparent)]
+    SecretsWatcher(#[from] SecretsWatcherConfigError),
+
+    #[error(transparent)]
+    Database(#[from] DatabaseConfigError),
 
     #[error(transparent)]
     Profiler(#[from] ProfilerConfigError),
@@ -125,6 +162,45 @@ impl ServiceConfig {
         let prefix = self.api_prefix.trim();
         if !prefix.starts_with('/') || prefix.len() <= 1 || prefix.ends_with('/') {
             return Err(ServiceConfigError::InvalidApiPrefix);
+        }
+        Ok(())
+    }
+}
+
+/// Optional PostgreSQL connection settings resolved via `FileAdapter` (`username_file`,
+/// `password_file`) with whitespace trimming and optional `role` (`SET ROLE db0_data_engine`)
+/// for dual-slot CNPG credential rotation readiness.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct DatabaseConfig {
+    pub url: Url,
+    #[serde(default, deserialize_with = "deserialize_trimmed_opt")]
+    pub username: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_trimmed_opt")]
+    pub password: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_trimmed_opt")]
+    pub role: Option<String>,
+}
+
+impl DatabaseConfig {
+    pub fn validate(&self) -> Result<(), DatabaseConfigError> {
+        if !matches!(self.url.scheme(), "postgres" | "postgresql") {
+            return Err(DatabaseConfigError::InvalidScheme);
+        }
+        if let Some(ref user) = self.username
+            && user.trim().is_empty()
+        {
+            return Err(DatabaseConfigError::EmptyUsername);
+        }
+        if let Some(ref pass) = self.password
+            && pass.trim().is_empty()
+        {
+            return Err(DatabaseConfigError::EmptyPassword);
+        }
+        if let Some(ref role) = self.role
+            && (role.is_empty()
+                || !role.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'))
+        {
+            return Err(DatabaseConfigError::InvalidRole);
         }
         Ok(())
     }
@@ -242,6 +318,10 @@ impl SandboxConfig {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct AppConfig {
     pub service: ServiceConfig,
+    pub hams: HamsSettings,
+    pub secrets_watcher: SecretsWatcherSettings,
+    #[serde(default)]
+    pub database: Option<DatabaseConfig>,
     pub profiler: ProfilerConfig,
     pub compute: ComputeConfig,
     pub seeder: SeederConfig,
@@ -251,9 +331,21 @@ pub struct AppConfig {
 }
 
 impl AppConfig {
-    pub fn load(config_path: &Path) -> Result<Self, ConfigError> {
-        let cfg: Self = Figment::new()
-            .merge(Yaml::file(config_path))
+    pub fn load(config_path: &Path, secrets_dir: Option<&Path>) -> Result<Self, ConfigError> {
+        let mut figment = Figment::new();
+        if let Some(s_dir) = secrets_dir {
+            if !s_dir.exists() || !s_dir.is_dir() {
+                return Err(ConfigError::InvalidSecretsDir {
+                    path: s_dir.to_path_buf(),
+                });
+            }
+            let adapter = FileAdapter::wrap(Yaml::file(config_path)).relative_to_dir(s_dir);
+            figment = figment.merge(adapter);
+        } else {
+            figment = figment.merge(Yaml::file(config_path));
+        }
+
+        let cfg: Self = figment
             .merge(Env::prefixed("DE_BE__").split("__"))
             .extract()
             .map_err(Box::new)?;
@@ -263,6 +355,11 @@ impl AppConfig {
 
     pub fn validate(&self) -> Result<(), ConfigError> {
         self.service.validate()?;
+        self.hams.validate()?;
+        self.secrets_watcher.validate()?;
+        if let Some(ref db) = self.database {
+            db.validate()?;
+        }
         self.profiler.validate()?;
         self.compute.validate()?;
         self.seeder.validate()?;
@@ -276,8 +373,9 @@ impl AppConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
     use std::io::Write;
-    use tempfile::NamedTempFile;
+    use tempfile::{NamedTempFile, tempdir};
 
     fn sample_yaml() -> &'static str {
         r#"
@@ -288,6 +386,18 @@ service:
   port: 8080
   log_level: "info"
   api_prefix: "/api/data-engine/v1"
+hams:
+  name: "data-engine-be"
+  version: "0.1.0"
+  address: "0.0.0.0:8079"
+secrets_watcher:
+  name: "secrets"
+  debounce_ms: 250
+  poll_interval_seconds: 30
+  max_walk_depth: 16
+  transient_retry_delay_ms: 50
+  retry_initial_backoff_seconds: 2
+  retry_max_backoff_seconds: 60
 profiler:
   max_sample_rows: 50000
   top_k_values: 10
@@ -334,11 +444,13 @@ mcp:
         let mut tmp = NamedTempFile::new().expect("create temp yaml");
         tmp.write_all(sample_yaml().as_bytes()).expect("write yaml");
 
-        let cfg = AppConfig::load(tmp.path()).expect("valid config should load");
+        let cfg = AppConfig::load(tmp.path(), None).expect("valid config should load");
         assert_eq!(cfg.service.name, "data-engine-be");
         assert_eq!(cfg.service.host, "127.0.0.1".parse::<IpAddr>().unwrap());
         assert_eq!(cfg.service.port, 8080);
         assert_eq!(cfg.service.api_prefix, "/api/data-engine/v1");
+        assert_eq!(cfg.hams.address.port(), 8079);
+        assert_eq!(cfg.secrets_watcher.name, "secrets");
         assert_eq!(cfg.profiler.minhash_num_hashes, 64);
         assert_eq!(cfg.compute.join_inclusion_threshold, 0.80);
         assert_eq!(cfg.seeder.default_seed, 42);
@@ -348,6 +460,71 @@ mcp:
         assert_eq!(cfg.sandbox.max_plot_points, 1000);
         assert_eq!(cfg.sandbox.shm_dir, PathBuf::from("/dev/shm"));
         assert!(cfg.visuals.graphrag_base_url.is_none());
+    }
+
+    #[test]
+    fn test_file_adapter_resolves_trimmed_secrets_and_fails_fast_on_invalid_secrets_dir() {
+        let tmp = tempdir().expect("create tempdir");
+        let cfg_path = tmp.path().join("config.yaml");
+        let secrets_dir = tmp.path().join("secrets");
+        fs::create_dir_all(secrets_dir.join("persistence/db/connection")).unwrap();
+        fs::write(
+            secrets_dir.join("persistence/db/connection/username"),
+            "db0_data_engine_a\n",
+        )
+        .unwrap();
+        fs::write(
+            secrets_dir.join("persistence/db/connection/password"),
+            "  s3cr3t@pass! \n",
+        )
+        .unwrap();
+
+        let yaml = format!(
+            "{}\ndatabase:\n  url: \"postgresql://cnpg-db0-cluster-rw.dbs:5432/data_engine\"\n  username_file: \"persistence/db/connection/username\"\n  password_file: \"persistence/db/connection/password\"\n  role: \"db0_data_engine\"\n",
+            sample_yaml()
+        );
+        fs::write(&cfg_path, yaml).unwrap();
+
+        let cfg = AppConfig::load(&cfg_path, Some(&secrets_dir))
+            .expect("config with file-backed secrets should load");
+        let db = cfg.database.expect("database section present");
+        assert_eq!(db.username.as_deref(), Some("db0_data_engine_a"));
+        assert_eq!(db.password.as_deref(), Some("s3cr3t@pass!"));
+        assert_eq!(db.role.as_deref(), Some("db0_data_engine"));
+
+        // Missing directory must fail fast
+        let missing = tmp.path().join("does-not-exist");
+        assert!(matches!(
+            AppConfig::load(&cfg_path, Some(&missing)),
+            Err(ConfigError::InvalidSecretsDir { .. })
+        ));
+
+        // Regular file passed as secrets_dir must fail fast
+        assert!(matches!(
+            AppConfig::load(&cfg_path, Some(&cfg_path)),
+            Err(ConfigError::InvalidSecretsDir { .. })
+        ));
+    }
+
+    #[test]
+    fn test_repo_and_chart_default_configs_load_and_validate() {
+        let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+
+        let default_cfg_path = manifest_dir.join("config/default.yaml");
+        let default_cfg = AppConfig::load(&default_cfg_path, None)
+            .unwrap_or_else(|e| panic!("failed to load config/default.yaml: {e}"));
+        assert_eq!(default_cfg.hams.address.port(), 8079);
+        assert_eq!(default_cfg.secrets_watcher.name, "secrets");
+
+        // In Docker builds (context = de-be-container/), ../charts is outside the build context.
+        let chart_cfg_path = manifest_dir.join("../charts/data-engine/configs/config.yaml");
+        if chart_cfg_path.is_file() {
+            let chart_cfg = AppConfig::load(&chart_cfg_path, None).unwrap_or_else(|e| {
+                panic!("failed to load ../charts/data-engine/configs/config.yaml: {e}")
+            });
+            assert_eq!(chart_cfg.hams.address.port(), 8079);
+            assert_eq!(chart_cfg.secrets_watcher.name, "secrets");
+        }
     }
 
     #[test]
@@ -362,14 +539,17 @@ service:
 "#;
         let mut tmp = NamedTempFile::new().expect("create temp yaml");
         tmp.write_all(incomplete_yaml.as_bytes()).expect("write yaml");
-        assert!(matches!(AppConfig::load(tmp.path()), Err(ConfigError::Load(_))));
+        assert!(matches!(
+            AppConfig::load(tmp.path(), None),
+            Err(ConfigError::Load(_))
+        ));
     }
 
     #[test]
     fn test_service_config_api_prefix_validation() {
         let mut tmp = NamedTempFile::new().expect("create temp yaml");
         tmp.write_all(sample_yaml().as_bytes()).expect("write yaml");
-        let mut cfg = AppConfig::load(tmp.path()).expect("load base");
+        let mut cfg = AppConfig::load(tmp.path(), None).expect("load base");
 
         cfg.service.api_prefix = "/api/v1".to_string();
         assert!(cfg.validate().is_ok());
@@ -406,7 +586,7 @@ service:
     fn test_config_validation_fails_on_invalid_fields() {
         let mut tmp = NamedTempFile::new().expect("create temp yaml");
         tmp.write_all(sample_yaml().as_bytes()).expect("write yaml");
-        let mut cfg = AppConfig::load(tmp.path()).expect("load base");
+        let mut cfg = AppConfig::load(tmp.path(), None).expect("load base");
 
         cfg.service.name = "  ".to_string();
         assert!(matches!(
@@ -456,7 +636,7 @@ service:
     fn test_sandbox_config_validation_rejects_zero_row_limit_or_empty_shm_dir() {
         let mut tmp = NamedTempFile::new().expect("create temp yaml");
         tmp.write_all(sample_yaml().as_bytes()).expect("write yaml");
-        let mut cfg = AppConfig::load(tmp.path()).expect("load base");
+        let mut cfg = AppConfig::load(tmp.path(), None).expect("load base");
 
         cfg.sandbox.max_sandbox_rows = 0;
         assert!(matches!(
@@ -483,7 +663,7 @@ service:
     fn test_mcp_config_validation_delegation() {
         let mut tmp = NamedTempFile::new().expect("create temp yaml");
         tmp.write_all(sample_yaml().as_bytes()).expect("write yaml");
-        let mut cfg = AppConfig::load(tmp.path()).expect("load base");
+        let mut cfg = AppConfig::load(tmp.path(), None).expect("load base");
 
         assert!(cfg.mcp.enabled);
         assert_eq!(cfg.mcp.server_name, "data-engine-mcp");
@@ -509,7 +689,7 @@ service:
     fn test_sandbox_config_rejects_namespace_backend() {
         let mut tmp = NamedTempFile::new().expect("create temp yaml");
         tmp.write_all(sample_yaml().as_bytes()).expect("write yaml");
-        let mut cfg = AppConfig::load(tmp.path()).expect("load base");
+        let mut cfg = AppConfig::load(tmp.path(), None).expect("load base");
 
         cfg.sandbox.backend = SandboxBackend::Namespace;
         assert!(matches!(
@@ -524,7 +704,7 @@ service:
     fn test_service_config_rejects_invalid_log_level() {
         let mut tmp = NamedTempFile::new().expect("create temp yaml");
         tmp.write_all(sample_yaml().as_bytes()).expect("write yaml");
-        let mut cfg = AppConfig::load(tmp.path()).expect("load base");
+        let mut cfg = AppConfig::load(tmp.path(), None).expect("load base");
 
         cfg.service.log_level = "de_be=debug,tower_http=info".to_string();
         assert!(cfg.validate().is_ok());
@@ -547,12 +727,15 @@ service:
         let bad_host_yaml = sample_yaml().replace(r#"host: "127.0.0.1""#, r#"host: "not-a-valid-ip""#);
         let mut tmp = NamedTempFile::new().expect("create temp yaml");
         tmp.write_all(bad_host_yaml.as_bytes()).expect("write yaml");
-        assert!(matches!(AppConfig::load(tmp.path()), Err(ConfigError::Load(_))));
+        assert!(matches!(
+            AppConfig::load(tmp.path(), None),
+            Err(ConfigError::Load(_))
+        ));
 
         let ipv6_yaml = sample_yaml().replace(r#"host: "127.0.0.1""#, r#"host: "::1""#);
         let mut tmp6 = NamedTempFile::new().expect("create temp yaml");
         tmp6.write_all(ipv6_yaml.as_bytes()).expect("write yaml");
-        let cfg6 = AppConfig::load(tmp6.path()).expect("valid ipv6 host should load");
+        let cfg6 = AppConfig::load(tmp6.path(), None).expect("valid ipv6 host should load");
         assert_eq!(cfg6.service.host, "::1".parse::<IpAddr>().unwrap());
     }
 }

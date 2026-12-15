@@ -112,14 +112,32 @@ spec:
       limits:
         cpu: 200m
         memory: 512Mi
+    config:
+      database:
+        url: postgresql://postgres-test:5432/data_engine
+        username_file: persistence/db/connection/username
+        password_file: persistence/db/connection/password
     volumes:
       - name: config
         configMap:
           name: data-engine-be
+      - name: secrets
+        projected:
+          sources:
+            - secret:
+                name: de-be
+                items:
+                  - key: database_username
+                    path: persistence/db/connection/username
+                  - key: database_password
+                    path: persistence/db/connection/password
     volumeMounts:
       - name: config
-        mountPath: /etc/de-be/config.yaml
-        subPath: config.yaml
+        mountPath: /etc/de-be
+        readOnly: true
+      - name: secrets
+        mountPath: /etc/de-be/secrets
+        readOnly: true
 ---
 kind: Deploy
 type: helm

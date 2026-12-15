@@ -43,6 +43,12 @@ pub enum AppError {
     #[error(transparent)]
     Visuals(#[from] VisualsError),
 
+    #[error(transparent)]
+    Hams(#[from] crate::hams_tools::HamsError),
+
+    #[error("secret watcher error: {0}")]
+    Watcher(#[from] hams::watcher::WatcherError),
+
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
 
