@@ -49,3 +49,7 @@ This directory contains the detailed technical specifications and Test-Driven De
 
 * [17. Data-Engine Secrets Plumbing, Mount Hygiene & `hams::watcher` Readiness](./17-secrets-plumbing-and-hot-reload-spec.md) - `draft`
 
+## Increment 10: Local Dev Port Registry, Watch Mode & Dev Proxy
+
+* [18. Local Dev Targets (`de-be-watch`, `de-fe-dev`), Port Registry & Angular Proxy](./18-local-dev-targets-ports-and-proxy-spec.md) - `complete`
+
