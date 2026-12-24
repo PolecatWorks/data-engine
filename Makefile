@@ -1,6 +1,6 @@
 # PolecatWorks Data-Engine Makefile
 
-.PHONY: help build build-fe test test-be test-fe seed-validation-suite preflight clean \
+.PHONY: help dev de-be-dev de-be-watch de-fe-dev build build-fe test test-be test-fe seed-validation-suite preflight clean \
         de-be-docker de-fe-docker helm-lint helm-package \
         garden-up garden-test garden-down squash-gh-pages
 
@@ -8,8 +8,17 @@ HELM_CHART := data-engine
 HELM_DIR := charts/$(HELM_CHART)
 ROBOT_REPORT_DIR := integration-tests/reports
 
+DE_BE_PORT ?= 8083
+DE_BE_HEALTH_PORT ?= 8093
+DE_FE_PORT ?= 3003
+GRAPHRAG_BASE_URL ?= http://localhost:8081/api/graphrag/v1
+
 help:
 	@echo "PolecatWorks Data-Engine Targets:"
+	@echo "  make dev                    - Run de-be-container locally on port $(DE_BE_PORT) (alias for de-be-dev)"
+	@echo "  make de-be-dev              - Run de-be-container locally on port $(DE_BE_PORT)"
+	@echo "  make de-be-watch            - Run de-be-container with cargo watch on port $(DE_BE_PORT)"
+	@echo "  make de-fe-dev              - Run de-fe-container Angular dev server on port $(DE_FE_PORT)"
 	@echo "  make build                  - Build de-be-container Rust backend"
 	@echo "  make build-fe               - Build de-fe-container Angular MFE"
 	@echo "  make test                   - Run all backend unit and integration tests"
@@ -23,6 +32,33 @@ help:
 	@echo "  make garden-test            - Run in-cluster Robot Framework integration tests via Garden"
 	@echo "  make garden-down            - Teardown Garden Kubernetes environment"
 	@echo "  make squash-gh-pages        - Squash gh-pages commit history older than 8 days"
+
+dev: de-be-dev
+
+de-be-dev:
+	-@lsof -t -i :$(DE_BE_PORT) | xargs kill -9 2>/dev/null || true
+	-@lsof -t -i :$(DE_BE_HEALTH_PORT) | xargs kill -9 2>/dev/null || true
+	@PY_BIN=$$(if [ -x "$(CURDIR)/.venv-sandbox/bin/python3" ]; then echo "$(CURDIR)/.venv-sandbox/bin/python3"; elif [ -x "/opt/de-venv/bin/python3" ]; then echo "/opt/de-venv/bin/python3"; else echo "python3"; fi); \
+	cd de-be-container && \
+	DE_BE__SERVICE__PORT="$(DE_BE_PORT)" \
+	DE_BE__VISUALS__GRAPHRAG_BASE_URL="$(GRAPHRAG_BASE_URL)" \
+	DE_BE__SANDBOX__PYTHON_BINARY="$$PY_BIN" \
+	cargo run -- -c config/default.yaml start
+
+de-be-watch:
+	-@lsof -t -i :$(DE_BE_PORT) | xargs kill -9 2>/dev/null || true
+	-@lsof -t -i :$(DE_BE_HEALTH_PORT) | xargs kill -9 2>/dev/null || true
+	@PY_BIN=$$(if [ -x "$(CURDIR)/.venv-sandbox/bin/python3" ]; then echo "$(CURDIR)/.venv-sandbox/bin/python3"; elif [ -x "/opt/de-venv/bin/python3" ]; then echo "/opt/de-venv/bin/python3"; else echo "python3"; fi); \
+	cd de-be-container && \
+	DE_BE__SERVICE__PORT="$(DE_BE_PORT)" \
+	DE_BE__VISUALS__GRAPHRAG_BASE_URL="$(GRAPHRAG_BASE_URL)" \
+	DE_BE__SANDBOX__PYTHON_BINARY="$$PY_BIN" \
+	RUST_LOG="debug" \
+	cargo watch -w src -w config -x 'run -- -c config/default.yaml start'
+
+de-fe-dev:
+	-@lsof -t -i :$(DE_FE_PORT) | xargs kill -9 2>/dev/null || true
+	cd de-fe-container && npx ng serve --port $(DE_FE_PORT)
 
 build:
 	cargo build --manifest-path de-be-container/Cargo.toml

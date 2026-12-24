@@ -3,7 +3,7 @@ set -e
 
 # Local test runner for robot tests against local dev services.
 # Expects:
-#   - Backend running on localhost:8080 (cargo run or dev server)
+#   - Backend running on localhost:8083 (make de-be-dev or make de-be-watch)
 #
 # Usage:
 #   ./run-tests-local.sh                     # Run all tests
@@ -12,7 +12,7 @@ set -e
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # Local service URLs (overridable via environment)
-LOCAL_BE_URL="${LOCAL_BE_URL:-http://localhost:8080}"
+LOCAL_BE_URL="${LOCAL_BE_URL:-http://localhost:8083}"
 
 # Report output directory
 REPORT_DIR="${SCRIPT_DIR}/reports"
@@ -43,7 +43,7 @@ if curl -sf "${LOCAL_BE_URL}/api/v1/health" > /dev/null 2>&1; then
     echo "  ✓ Backend is responding at ${LOCAL_BE_URL}"
 else
     echo "  ✗ Backend is NOT responding at ${LOCAL_BE_URL}"
-    echo "    Start it with: make preflight && cargo run --manifest-path de-be-container/Cargo.toml -- -c de-be-container/config/default.yaml start"
+    echo "    Start it with: make de-be-watch"
     exit 1
 fi
 

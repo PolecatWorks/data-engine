@@ -109,7 +109,8 @@
           },
           "defaultConfiguration": "development",
           "options": {
-            "port": 3003
+            "port": 3003,
+            "proxyConfig": "proxy.conf.json"
           }
         }
       }

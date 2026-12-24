@@ -14,3 +14,4 @@ This directory holds cross-cutting technical architecture documents, backend cha
 - **Keycloak OIDC & Realm Claims**: Owned by `PolecatWorks/Mfe-shell` (`spec/architecture/keycloak-oidc-and-claims-contract.md`).
 - **Shared Canvas Protocol (`MfeCanvasController`)**: Owned by `PolecatWorks/Mfe-shell` (`spec/architecture/shared-canvas-protocol.md`).
 - **Hot-Reloadable Kubernetes Secrets & `hams::watcher`**: Owned by `PolecatWorks/Graphrag` (`spec/architecture/secret-hot-reload-contract.md`) and implemented in `PolecatWorks/hams`.
+- **Local Development Port Registry & Dev-Server Topology**: Owned by `PolecatWorks/Mfe-shell` (`spec/architecture/local-dev-port-registry.md`).
