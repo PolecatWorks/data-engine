@@ -1,2 +1,2 @@
-createSrcSidebar('[["de_be",["",[["analytics",[],["mod.rs","scripts.rs"]],["mcp",[],["mod.rs","rpc.rs","server.rs"]],["topology",[],["mod.rs"]],["visuals",[],["config.rs","mod.rs"]]],["benchmark.rs","cli.rs","config.rs","error.rs","join_probe.rs","main.rs","profiler.rs","provenance.rs","query_engine.rs","sandbox.rs","seeder.rs","web.rs"]]]]');
-//{"start":19,"fragment_lengths":[322]}
+createSrcSidebar('[["de_be",["",[["analytics",[],["mod.rs","scripts.rs"]],["mcp",[],["mod.rs","rpc.rs","server.rs"]],["topology",[],["mod.rs"]],["visuals",[],["config.rs","mod.rs"]]],["benchmark.rs","cli.rs","config.rs","error.rs","hams_tools.rs","join_probe.rs","main.rs","profiler.rs","provenance.rs","query_engine.rs","reload.rs","sandbox.rs","seeder.rs","web.rs"]]]]');
+//{"start":19,"fragment_lengths":[350]}
