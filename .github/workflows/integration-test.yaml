@@ -87,23 +87,13 @@ jobs:
           echo "PR_NUMBER=$PR_NUMBER" >> $GITHUB_ENV
           echo "ARCH=$(uname -m)" >> $GITHUB_ENV
 
-          if [[ "${{ needs.check-paths.outputs.backend }}" == "true" ]]; then
-            BACKEND_SHA=$(git log -1 --format=%H -- de-be-container/ .github/workflows/de-be-docker-publish.yml)
-            echo "DE_BE_IMAGE=ghcr.io/${REPO_LOWER}-be" >> $GITHUB_ENV
-            echo "DE_BE_TAG=sha-$BACKEND_SHA" >> $GITHUB_ENV
-          else
-            echo "DE_BE_IMAGE=ghcr.io/${REPO_LOWER}-be" >> $GITHUB_ENV
-            echo "DE_BE_TAG=main" >> $GITHUB_ENV
-          fi
+          BACKEND_SHA=$(git log -1 --format=%H -- de-be-container/ .github/workflows/de-be-docker-publish.yml)
+          echo "DE_BE_IMAGE=ghcr.io/${REPO_LOWER}-be" >> $GITHUB_ENV
+          echo "DE_BE_TAG=sha-$BACKEND_SHA" >> $GITHUB_ENV
 
-          if [[ "${{ needs.check-paths.outputs.frontend }}" == "true" ]]; then
-            FRONTEND_SHA=$(git log -1 --format=%H -- de-fe-container/ .github/workflows/de-fe-docker-publish.yml)
-            echo "DE_FE_IMAGE=ghcr.io/${REPO_LOWER}-fe" >> $GITHUB_ENV
-            echo "DE_FE_TAG=sha-$FRONTEND_SHA" >> $GITHUB_ENV
-          else
-            echo "DE_FE_IMAGE=ghcr.io/${REPO_LOWER}-fe" >> $GITHUB_ENV
-            echo "DE_FE_TAG=main" >> $GITHUB_ENV
-          fi
+          FRONTEND_SHA=$(git log -1 --format=%H -- de-fe-container/ .github/workflows/de-fe-docker-publish.yml)
+          echo "DE_FE_IMAGE=ghcr.io/${REPO_LOWER}-fe" >> $GITHUB_ENV
+          echo "DE_FE_TAG=sha-$FRONTEND_SHA" >> $GITHUB_ENV
 
       - name: Install GitHub CLI
         run: |
