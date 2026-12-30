@@ -1,0 +1,63 @@
+name: Merge Branch
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  detect-changes:
+    runs-on: ubuntu-24.04
+    outputs:
+      de-be: ${{ steps.filter.outputs.de-be }}
+      de-fe: ${{ steps.filter.outputs.de-fe }}
+      fluxcd: ${{ steps.filter.outputs.fluxcd }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dorny/paths-filter@v4
+        id: filter
+        with:
+          filters: |
+            de-be:
+              - 'de-be-container/**'
+              - '.github/workflows/merge_branch.yaml'
+            de-fe:
+              - 'de-fe-container/**'
+              - '.github/workflows/merge_branch.yaml'
+            fluxcd:
+              - 'fluxcd-dev/**'
+
+  de-be:
+    needs: detect-changes
+    if: needs.detect-changes.outputs.de-be == 'true' || github.event_name == 'workflow_dispatch'
+    uses: polecatworks/ci-workflows/.github/workflows/docker-merge_branch.yaml@main
+    with:
+      component_dir: de-be-container
+      image_name: ghcr.io/polecatworks/data-engine-be
+      deployment_name: data-engine-be
+      namespace: data-agent-dev
+      publish_rust_docs: true
+    secrets: inherit
+
+  de-fe:
+    needs: detect-changes
+    if: needs.detect-changes.outputs.de-fe == 'true' || github.event_name == 'workflow_dispatch'
+    uses: polecatworks/ci-workflows/.github/workflows/docker-merge_branch.yaml@main
+    with:
+      component_dir: de-fe-container
+      image_name: ghcr.io/polecatworks/data-engine-fe
+      deployment_name: data-engine-fe
+      namespace: data-agent-dev
+    secrets: inherit
+
+  fluxcd:
+    needs: detect-changes
+    if: needs.detect-changes.outputs.fluxcd == 'true' || github.event_name == 'workflow_dispatch'
+    uses: polecatworks/ci-workflows/.github/workflows/fluxcd-merge_branch.yaml@main
+    with:
+      fluxcd_dir: fluxcd-dev
+    secrets: inherit

@@ -1,0 +1,49 @@
+name: Publish
+
+on:
+  pull_request:
+    branches: [main]
+  merge_group:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: "PR Number to target (e.g. 188). Defaults to 'local'."
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  packages: write
+  pull-requests: write
+  id-token: write
+
+jobs:
+  de-be:
+    uses: polecatworks/ci-workflows/.github/workflows/docker-merge_group.yaml@main
+    with:
+      component_dir: de-be-container
+      image_name: ghcr.io/polecatworks/data-engine-be
+    secrets: inherit
+
+  de-fe:
+    uses: polecatworks/ci-workflows/.github/workflows/docker-merge_group.yaml@main
+    with:
+      component_dir: de-fe-container
+      image_name: ghcr.io/polecatworks/data-engine-fe
+    secrets: inherit
+
+  helm:
+    uses: polecatworks/ci-workflows/.github/workflows/helm-merge_group.yaml@main
+    with:
+      chart_path: charts/data-engine
+    secrets: inherit
+
+  integration-tests:
+    needs: [de-be, de-fe, helm]
+    if: always()
+    uses: polecatworks/ci-workflows/.github/workflows/integration-test-merge_group.yaml@main
+    with:
+      namespace_prefix: data-engine
+      pr_number: ${{ inputs.pr_number }}
+    secrets: inherit
