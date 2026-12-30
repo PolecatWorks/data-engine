@@ -55,4 +55,3 @@ pub enum AppError {
     #[error("JSON serialization error: {0}")]
     Json(#[from] serde_json::Error),
 }
-

@@ -654,7 +654,11 @@ pub fn run_ablation_benchmark(
         seed,
         base_row_count,
         mode_a_raw_llm_baseline: summarize_mode("mode_a_raw_llm_baseline", mode_a_cases, 0.0),
-        mode_b_autonomous_pre_hitl: summarize_mode("mode_b_autonomous_pre_hitl", mode_b_cases, 60.0),
+        mode_b_autonomous_pre_hitl: summarize_mode(
+            "mode_b_autonomous_pre_hitl",
+            mode_b_cases,
+            60.0,
+        ),
         mode_c_autonomous_plus_hitl_verified: summarize_mode(
             "mode_c_autonomous_plus_hitl_verified",
             mode_c_cases,
@@ -760,7 +764,9 @@ pub fn run_statistical_traps_benchmark(
         provenance_store,
         &catalog,
     )
-    .map_err(|e| BenchmarkError::Sandbox(crate::sandbox::SandboxError::RuntimeFailure(e.to_string())))?;
+    .map_err(|e| {
+        BenchmarkError::Sandbox(crate::sandbox::SandboxError::RuntimeFailure(e.to_string()))
+    })?;
 
     let simpson_caught = env1.primary_result["stratified_analysis"]["simpsons_paradox_detected"]
         .as_bool()
@@ -799,7 +805,9 @@ pub fn run_statistical_traps_benchmark(
         provenance_store,
         &catalog,
     )
-    .map_err(|e| BenchmarkError::Sandbox(crate::sandbox::SandboxError::RuntimeFailure(e.to_string())))?;
+    .map_err(|e| {
+        BenchmarkError::Sandbox(crate::sandbox::SandboxError::RuntimeFailure(e.to_string()))
+    })?;
 
     let mwu_p = env2
         .recommended_alternative
@@ -818,7 +826,10 @@ pub fn run_statistical_traps_benchmark(
         baseline_caught: false,
         full_protocol_caught: heavy_caught,
         provenance_run_id: env2.provenance_run_id,
-        detail: format!("Normality failed; Mann-Whitney U detected true median lift (p={:.4e})", mwu_p),
+        detail: format!(
+            "Normality failed; Mann-Whitney U detected true median lift (p={:.4e})",
+            mwu_p
+        ),
     });
 
     // STAT-TRAP-03: Multiple-testing / p-hacking across 20 noise segments
@@ -847,7 +858,9 @@ pub fn run_statistical_traps_benchmark(
         provenance_store,
         &catalog,
     )
-    .map_err(|e| BenchmarkError::Sandbox(crate::sandbox::SandboxError::RuntimeFailure(e.to_string())))?;
+    .map_err(|e| {
+        BenchmarkError::Sandbox(crate::sandbox::SandboxError::RuntimeFailure(e.to_string()))
+    })?;
 
     let raw_sig = env3.primary_result["raw_significant_count"]
         .as_u64()
@@ -861,7 +874,10 @@ pub fn run_statistical_traps_benchmark(
         baseline_caught: false,
         full_protocol_caught: fdr_caught,
         provenance_run_id: env3.provenance_run_id,
-        detail: format!("BH-FDR eliminated false discoveries (raw_sig={}, adj_sig={})", raw_sig, adj_sig),
+        detail: format!(
+            "BH-FDR eliminated false discoveries (raw_sig={}, adj_sig={})",
+            raw_sig, adj_sig
+        ),
     });
 
     // STAT-TRAP-04: Spurious non-stationary time-series correlation
@@ -887,7 +903,9 @@ pub fn run_statistical_traps_benchmark(
         provenance_store,
         &catalog,
     )
-    .map_err(|e| BenchmarkError::Sandbox(crate::sandbox::SandboxError::RuntimeFailure(e.to_string())))?;
+    .map_err(|e| {
+        BenchmarkError::Sandbox(crate::sandbox::SandboxError::RuntimeFailure(e.to_string()))
+    })?;
 
     let cc = &env4.primary_result["cross_series_correlation"];
     let spurious_caught = cc["spurious_nonstationary_correlation"]
@@ -902,7 +920,9 @@ pub fn run_statistical_traps_benchmark(
         baseline_caught: false,
         full_protocol_caught: spurious_caught,
         provenance_run_id: env4.provenance_run_id,
-        detail: "Non-stationary spurious level correlation exposed via ADF/KPSS + first differencing".to_string(),
+        detail:
+            "Non-stationary spurious level correlation exposed via ADF/KPSS + first differencing"
+                .to_string(),
     });
 
     let total_traps = cases.len();

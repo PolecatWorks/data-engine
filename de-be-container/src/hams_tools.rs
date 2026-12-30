@@ -47,7 +47,6 @@ impl HamsSettings {
             name: self.name.clone(),
             version: self.version.clone(),
             address: self.address,
-            ..Default::default()
         }
     }
 }

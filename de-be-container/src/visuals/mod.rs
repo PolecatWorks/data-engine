@@ -24,7 +24,9 @@ use crate::visuals::config::VisualsConfig;
 
 #[derive(Debug, Error)]
 pub enum VisualsError {
-    #[error("chart query returned {actual_rows} rows which exceeds visuals.max_chart_points ({max_chart_points}); aggregate with GROUP BY/binning or supply explicit seeded sampling")]
+    #[error(
+        "chart query returned {actual_rows} rows which exceeds visuals.max_chart_points ({max_chart_points}); aggregate with GROUP BY/binning or supply explicit seeded sampling"
+    )]
     ChartPointLimitExceeded {
         actual_rows: usize,
         max_chart_points: usize,
@@ -386,9 +388,7 @@ impl SavedVisualStore {
         req: SavedVisualUpdateRequest,
     ) -> Result<SavedVisualRecord, VisualsError> {
         let mut guard = self.items.write().map_err(|_| VisualsError::LockPoisoned)?;
-        let existing = guard
-            .get_mut(&id)
-            .ok_or(VisualsError::VisualNotFound(id))?;
+        let existing = guard.get_mut(&id).ok_or(VisualsError::VisualNotFound(id))?;
         let next_renderer = req.renderer.as_deref().unwrap_or(&existing.renderer);
         let next_spec = req.visual_spec.as_ref().unwrap_or(&existing.visual_spec);
         validate_renderer_and_spec(next_renderer, next_spec)?;
@@ -479,7 +479,8 @@ fn is_numeric_measure(f: &FieldProfile) -> bool {
         return false;
     }
     let name = f.field_name.to_ascii_lowercase();
-    let is_id_like = name == "id" || name.ends_with("_id") || f.inferred_semantic_domain == "identifier";
+    let is_id_like =
+        name == "id" || name.ends_with("_id") || f.inferred_semantic_domain == "identifier";
     !is_id_like
 }
 
@@ -491,7 +492,13 @@ fn is_low_cardinality_categorical(f: &FieldProfile) -> bool {
         && !is_temporal_field(f)
 }
 
-fn build_spec_for_renderer(renderer: &str, vega_spec: Value, chart_family: &str, x_field: &str, y_field: Option<&str>) -> Value {
+fn build_spec_for_renderer(
+    renderer: &str,
+    vega_spec: Value,
+    chart_family: &str,
+    x_field: &str,
+    y_field: Option<&str>,
+) -> Value {
     if renderer == "echarts" {
         let echarts_type = match chart_family {
             "line" | "area" => "line",
@@ -529,8 +536,16 @@ pub fn recommend_visuals(
         return Err(VisualsError::UnsupportedRenderer(renderer.to_string()));
     }
 
-    let temporals: Vec<&FieldProfile> = profile.fields.iter().filter(|f| is_temporal_field(f)).collect();
-    let numerics: Vec<&FieldProfile> = profile.fields.iter().filter(|f| is_numeric_measure(f)).collect();
+    let temporals: Vec<&FieldProfile> = profile
+        .fields
+        .iter()
+        .filter(|f| is_temporal_field(f))
+        .collect();
+    let numerics: Vec<&FieldProfile> = profile
+        .fields
+        .iter()
+        .filter(|f| is_numeric_measure(f))
+        .collect();
     let categoricals: Vec<&FieldProfile> = profile
         .fields
         .iter()
@@ -538,7 +553,10 @@ pub fn recommend_visuals(
         .collect();
 
     let mut candidates: Vec<(f64, String, DataVisualSpec)> = Vec::new();
-    let base_binding = |group_by: Option<String>, metric: Option<String>, agg: Option<String>, sql: String| DataBinding {
+    let base_binding = |group_by: Option<String>,
+                        metric: Option<String>,
+                        agg: Option<String>,
+                        sql: String| DataBinding {
         kind: if parquet_path.is_some() {
             "parquet".to_string()
         } else {
@@ -689,7 +707,13 @@ pub fn recommend_visuals(
                         cat.field_name, num.field_name, profile.dataset_name
                     ),
                 ),
-                spec: build_spec_for_renderer(renderer, vega_box, "box_plot", &cat.field_name, Some(&num.field_name)),
+                spec: build_spec_for_renderer(
+                    renderer,
+                    vega_box,
+                    "box_plot",
+                    &cat.field_name,
+                    Some(&num.field_name),
+                ),
                 profile_overlays: box_overlays,
             },
         ));
@@ -735,7 +759,11 @@ pub fn recommend_visuals(
         let x = numerics[0];
         let y = numerics[1];
         let use_binned_heatmap = profile.row_count > config.max_chart_points;
-        let family = if use_binned_heatmap { "heatmap" } else { "scatter" };
+        let family = if use_binned_heatmap {
+            "heatmap"
+        } else {
+            "scatter"
+        };
         let vega_bi = if use_binned_heatmap {
             json!({
                 "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
@@ -772,9 +800,18 @@ pub fn recommend_visuals(
                     None,
                     Some(y.field_name.clone()),
                     None,
-                    format!("SELECT {}, {} FROM {}", x.field_name, y.field_name, profile.dataset_name),
+                    format!(
+                        "SELECT {}, {} FROM {}",
+                        x.field_name, y.field_name, profile.dataset_name
+                    ),
                 ),
-                spec: build_spec_for_renderer(renderer, vega_bi, family, &x.field_name, Some(&y.field_name)),
+                spec: build_spec_for_renderer(
+                    renderer,
+                    vega_bi,
+                    family,
+                    &x.field_name,
+                    Some(&y.field_name),
+                ),
                 profile_overlays: ProfileOverlays::default(),
             },
         ));
@@ -843,7 +880,10 @@ pub fn recommend_visuals(
         });
         candidates.push((
             0.85,
-            format!("Histogram reveals distribution shape and skewness of '{}'.", num.field_name),
+            format!(
+                "Histogram reveals distribution shape and skewness of '{}'.",
+                num.field_name
+            ),
             DataVisualSpec {
                 visual_id: format!("rec-hist-{}", num.field_name),
                 title: format!("Distribution of {}", num.field_name),
@@ -856,7 +896,13 @@ pub fn recommend_visuals(
                     None,
                     format!("SELECT {} FROM {}", num.field_name, profile.dataset_name),
                 ),
-                spec: build_spec_for_renderer(renderer, vega_hist, "histogram", &num.field_name, None),
+                spec: build_spec_for_renderer(
+                    renderer,
+                    vega_hist,
+                    "histogram",
+                    &num.field_name,
+                    None,
+                ),
                 profile_overlays: overlays,
             },
         ));
@@ -874,7 +920,10 @@ pub fn recommend_visuals(
         });
         candidates.push((
             0.84,
-            format!("Frequency bar chart for categorical column '{}'.", cat.field_name),
+            format!(
+                "Frequency bar chart for categorical column '{}'.",
+                cat.field_name
+            ),
             DataVisualSpec {
                 visual_id: format!("rec-topk-{}", cat.field_name),
                 title: format!("Count by {}", cat.field_name),
@@ -885,7 +934,10 @@ pub fn recommend_visuals(
                     Some(cat.field_name.clone()),
                     None,
                     Some("count".to_string()),
-                    format!("SELECT {}, COUNT(*) AS count FROM {} GROUP BY 1 ORDER BY 2 DESC", cat.field_name, profile.dataset_name),
+                    format!(
+                        "SELECT {}, COUNT(*) AS count FROM {} GROUP BY 1 ORDER BY 2 DESC",
+                        cat.field_name, profile.dataset_name
+                    ),
                 ),
                 spec: build_spec_for_renderer(renderer, vega_topk, "bar", &cat.field_name, None),
                 profile_overlays: ProfileOverlays::default(),
@@ -903,12 +955,14 @@ pub fn recommend_visuals(
     let recommendations = candidates
         .into_iter()
         .enumerate()
-        .map(|(idx, (score, rationale, visual_spec))| ChartRecommendation {
-            rank: idx + 1,
-            score,
-            rationale,
-            visual_spec,
-        })
+        .map(
+            |(idx, (score, rationale, visual_spec))| ChartRecommendation {
+                rank: idx + 1,
+                score,
+                rationale,
+                visual_spec,
+            },
+        )
         .collect();
 
     Ok(VisualRecommendResponse {
@@ -926,7 +980,9 @@ fn deterministic_row_hash(row_idx: usize, seed: u64) -> u64 {
     x ^ (x >> 31)
 }
 
-fn read_parquet_rows_as_json(parquet_path: &Path) -> Result<Vec<serde_json::Map<String, Value>>, VisualsError> {
+fn read_parquet_rows_as_json(
+    parquet_path: &Path,
+) -> Result<Vec<serde_json::Map<String, Value>>, VisualsError> {
     let file = File::open(parquet_path)?;
     let builder = ParquetRecordBatchReaderBuilder::try_new(file)?;
     let schema = builder.schema().clone();
@@ -1076,11 +1132,7 @@ pub fn execute_visual_query(
                 .dataset_id
                 .clone()
                 .unwrap_or_else(|| "visual_dataset".to_string()),
-            left_parquet: req
-                .data_binding
-                .parquet_path
-                .clone()
-                .unwrap_or_default(),
+            left_parquet: req.data_binding.parquet_path.clone().unwrap_or_default(),
             left_join_field: None,
             right_dataset: None,
             right_parquet: None,
@@ -1131,7 +1183,14 @@ pub fn execute_visual_query(
     // Also inspect raw SQL string for destructive statements (read-only guard)
     if let Some(ref sql) = req.data_binding.sql {
         let upper = sql.trim().to_ascii_uppercase();
-        for forbidden in ["INSERT ", "UPDATE ", "DELETE ", "DROP ", "ALTER ", "TRUNCATE "] {
+        for forbidden in [
+            "INSERT ",
+            "UPDATE ",
+            "DELETE ",
+            "DROP ",
+            "ALTER ",
+            "TRUNCATE ",
+        ] {
             if upper.starts_with(forbidden) || upper.contains(&format!("; {}", forbidden)) {
                 return Err(VisualsError::InvalidVisualSpec(format!(
                     "read-only SQL required; forbidden statement detected ({})",
@@ -1144,7 +1203,12 @@ pub fn execute_visual_query(
     // 2. Materialize bounded data from Parquet
     let parquet_path = resolved_parquet_path
         .map(Path::to_path_buf)
-        .or_else(|| req.data_binding.parquet_path.as_deref().map(std::path::PathBuf::from))
+        .or_else(|| {
+            req.data_binding
+                .parquet_path
+                .as_deref()
+                .map(std::path::PathBuf::from)
+        })
         .ok_or_else(|| {
             VisualsError::InvalidBinding(
                 "provide data_binding.parquet_path or a catalog-registered dataset_id".to_string(),
@@ -1218,10 +1282,7 @@ pub fn execute_visual_query(
         unit_conversion_applied: false,
     };
 
-    let run_title = req
-        .question
-        .as_deref()
-        .unwrap_or(&req.title);
+    let run_title = req.question.as_deref().unwrap_or(&req.title);
     let prov_run = provenance_store.record_run(
         &format!("visual_query:{}", run_title),
         vec![ds_label],
@@ -1394,7 +1455,10 @@ mod tests {
             .iter()
             .position(|r| r.visual_spec.chart_family == "bar")
             .expect("bar recommended");
-        assert!(box_pos < bar_pos, "heavy-tail should rank box_plot above bar");
+        assert!(
+            box_pos < bar_pos,
+            "heavy-tail should rank box_plot above bar"
+        );
         assert!(
             resp.recommendations[box_pos]
                 .visual_spec
@@ -1557,7 +1621,10 @@ mod tests {
         assert_eq!(resp1.provenance.population_rows, 400);
         assert_eq!(resp1.provenance.rendered_rows, 50);
         assert_eq!(resp1.provenance.sampling_seed, Some(42));
-        assert_eq!(resp1.data_values, resp2.data_values, "seeded sampling must be deterministic");
+        assert_eq!(
+            resp1.data_values, resp2.data_values,
+            "seeded sampling must be deterministic"
+        );
         assert!(
             prov.get_run(&resp1.provenance.provenance_run_id).is_ok(),
             "ProvenanceRun must be persisted"
@@ -1593,7 +1660,10 @@ mod tests {
             })
             .expect("create saved visual");
 
-        assert_eq!(store.list(Some("sales_orders"), None, None).unwrap().len(), 1);
+        assert_eq!(
+            store.list(Some("sales_orders"), None, None).unwrap().len(),
+            1
+        );
         assert_eq!(store.get(created.id).unwrap().name, "Daily Revenue");
 
         let updated = store

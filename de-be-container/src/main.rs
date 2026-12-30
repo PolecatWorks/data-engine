@@ -186,8 +186,8 @@ fn main() -> Result<(), AppError> {
 
             // 4. Spawn secret reload task on application runtime if --secrets-dir was set
             let reload_handle = match (secret_rx, hams.secret_watcher_handle()) {
-                (Some((sec_dir, rx)), Some(watcher_handle)) => Some(rt.spawn(
-                    reload::run_reload_loop(
+                (Some((sec_dir, rx)), Some(watcher_handle)) => {
+                    Some(rt.spawn(reload::run_reload_loop(
                         cli.config.clone(),
                         sec_dir,
                         watcher_settings,
@@ -195,8 +195,8 @@ fn main() -> Result<(), AppError> {
                         rx,
                         watcher_handle,
                         ct.clone(),
-                    ),
-                )),
+                    )))
+                }
                 _ => None,
             };
 

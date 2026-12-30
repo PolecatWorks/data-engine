@@ -416,10 +416,7 @@ fn read_parquet_rows_as_json(
                             if arr.is_null(r_idx) {
                                 row_map.insert(name.clone(), serde_json::Value::Null);
                             } else {
-                                row_map.insert(
-                                    name.clone(),
-                                    serde_json::json!(arr.value(r_idx)),
-                                );
+                                row_map.insert(name.clone(), serde_json::json!(arr.value(r_idx)));
                             }
                         }
                     }
@@ -430,10 +427,7 @@ fn read_parquet_rows_as_json(
                             if arr.is_null(r_idx) {
                                 row_map.insert(name.clone(), serde_json::Value::Null);
                             } else {
-                                row_map.insert(
-                                    name.clone(),
-                                    serde_json::json!(arr.value(r_idx)),
-                                );
+                                row_map.insert(name.clone(), serde_json::json!(arr.value(r_idx)));
                             }
                         }
                     }
@@ -758,7 +752,11 @@ fn deterministic_shuffle_indices(indices: &mut [u32], seed: u64) {
     }
 }
 
-fn extract_stratum_key(batch: &RecordBatch, col_name: &str, row: usize) -> Result<String, SandboxError> {
+fn extract_stratum_key(
+    batch: &RecordBatch,
+    col_name: &str,
+    row: usize,
+) -> Result<String, SandboxError> {
     let col_idx = batch.schema().index_of(col_name).map_err(|_| {
         SandboxError::InvalidSamplingSpec(format!("stratify_by column '{}' not found", col_name))
     })?;
@@ -827,7 +825,10 @@ pub fn stage_batches_to_arrow_ipc(
                 "sampling.max_rows must be > 0".to_string(),
             ));
         }
-        let target_n = spec.max_rows.min(config.max_sandbox_rows).min(population_rows);
+        let target_n = spec
+            .max_rows
+            .min(config.max_sandbox_rows)
+            .min(population_rows);
         if target_n == population_rows {
             (
                 combined,
@@ -867,7 +868,9 @@ pub fn stage_batches_to_arrow_ipc(
                         deterministic_shuffle_indices(&mut rows, stratum_seed);
                         let prop = ((rows.len() as f64 / population_rows as f64) * target_n as f64)
                             .round() as usize;
-                        let take_k = prop.max(if target_n >= num_strata { 1 } else { 0 }).min(rows.len());
+                        let take_k = prop
+                            .max(if target_n >= num_strata { 1 } else { 0 })
+                            .min(rows.len());
                         selected.extend(rows.into_iter().take(take_k));
                     }
                     if selected.len() > target_n {
@@ -1086,7 +1089,15 @@ mod tests {
             Field::new("val", DataType::Float64, false),
         ]));
         let groups: Vec<&str> = (0..n)
-            .map(|i| if i % 3 == 0 { "A" } else if i % 3 == 1 { "B" } else { "C" })
+            .map(|i| {
+                if i % 3 == 0 {
+                    "A"
+                } else if i % 3 == 1 {
+                    "B"
+                } else {
+                    "C"
+                }
+            })
             .collect();
         let vals: Vec<f64> = (0..n).map(|i| i as f64 * 1.5).collect();
         RecordBatch::try_new(
@@ -1209,7 +1220,10 @@ def run(inputs, params):
 
         // Verify zero leaked de_run_* dirs remain under shm_root
         let remaining: Vec<_> = fs::read_dir(shm_root.path()).unwrap().collect();
-        assert!(remaining.is_empty(), "expected shm_root to be empty after run");
+        assert!(
+            remaining.is_empty(),
+            "expected shm_root to be empty after run"
+        );
     }
 
     #[test]

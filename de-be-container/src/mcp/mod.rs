@@ -81,24 +81,29 @@ mod tests {
 
     #[test]
     fn test_empty_server_name_fails_validation() {
-        let mut cfg = McpConfig::default();
-        cfg.server_name = "   ".to_string();
+        let cfg = McpConfig {
+            server_name: "   ".to_string(),
+            ..Default::default()
+        };
         assert!(matches!(cfg.validate(), Err(McpError::EmptyServerName)));
     }
 
     #[test]
     fn test_empty_instructions_fails_validation() {
-        let mut cfg = McpConfig::default();
-        cfg.instructions = "   ".to_string();
+        let cfg = McpConfig {
+            instructions: "   ".to_string(),
+            ..Default::default()
+        };
         assert!(matches!(cfg.validate(), Err(McpError::EmptyInstructions)));
     }
 
     #[test]
     fn test_disabled_mcp_skips_validation() {
-        let mut cfg = McpConfig::default();
-        cfg.enabled = false;
-        cfg.server_name = "".to_string();
-        cfg.instructions = "".to_string();
+        let cfg = McpConfig {
+            enabled: false,
+            server_name: "".to_string(),
+            instructions: "".to_string(),
+        };
         assert!(cfg.validate().is_ok());
     }
 }

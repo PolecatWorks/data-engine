@@ -230,13 +230,14 @@ impl FieldStatisticalCatalog {
         for item in incoming {
             let mut next = item.clone();
             next.last_diagnosed_run_id = Some(run_id.to_string());
-            if let Some(existing) = guard.get(&next.field_canonical_id) {
-                if existing.epistemic_status == "verified" && next.epistemic_status != "drifted" {
-                    let mut preserved = existing.clone();
-                    preserved.last_diagnosed_run_id = Some(run_id.to_string());
-                    guard.insert(preserved.field_canonical_id.clone(), preserved);
-                    continue;
-                }
+            if let Some(existing) = guard.get(&next.field_canonical_id)
+                && existing.epistemic_status == "verified"
+                && next.epistemic_status != "drifted"
+            {
+                let mut preserved = existing.clone();
+                preserved.last_diagnosed_run_id = Some(run_id.to_string());
+                guard.insert(preserved.field_canonical_id.clone(), preserved);
+                continue;
             }
             guard.insert(next.field_canonical_id.clone(), next);
         }
@@ -269,7 +270,10 @@ impl FieldStatisticalCatalog {
         Ok(Some(existing.clone()))
     }
 
-    pub fn get(&self, field_canonical_id: &str) -> Result<Option<LearnedFieldTrait>, AnalyticsError> {
+    pub fn get(
+        &self,
+        field_canonical_id: &str,
+    ) -> Result<Option<LearnedFieldTrait>, AnalyticsError> {
         let guard = self
             .traits
             .read()
@@ -434,6 +438,7 @@ fn default_anom_z() -> f64 {
     3.0
 }
 
+#[allow(clippy::too_many_arguments)]
 fn execute_builtin_stat_batches(
     tool_name: &str,
     algorithm_id: &str,
@@ -461,7 +466,11 @@ fn execute_builtin_stat_batches(
     })?;
 
     let mut sample_context = raw_out.sample_context;
-    if let Some(gs) = raw_out.output.get("group_sizes").and_then(|v| v.as_object()) {
+    if let Some(gs) = raw_out
+        .output
+        .get("group_sizes")
+        .and_then(|v| v.as_object())
+    {
         for (k, v) in gs {
             if let Some(n) = v.as_u64() {
                 sample_context.group_sizes.insert(k.clone(), n as usize);
@@ -483,18 +492,18 @@ fn execute_builtin_stat_batches(
         })?,
         _ => Vec::new(),
     };
-    let recommended_alternative: Option<RecommendedAlternative> =
-        match raw_out.output.get("recommended_alternative") {
-            Some(v) if !v.is_null() => {
-                Some(serde_json::from_value(v.clone()).map_err(|source| {
-                    AnalyticsError::MalformedSandboxOutput {
-                        field: "recommended_alternative",
-                        source,
-                    }
-                })?)
+    let recommended_alternative: Option<RecommendedAlternative> = match raw_out
+        .output
+        .get("recommended_alternative")
+    {
+        Some(v) if !v.is_null() => Some(serde_json::from_value(v.clone()).map_err(|source| {
+            AnalyticsError::MalformedSandboxOutput {
+                field: "recommended_alternative",
+                source,
             }
-            _ => None,
-        };
+        })?),
+        _ => None,
+    };
     let diagnostic_plots: Vec<DiagnosticPlotSpec> = match raw_out.output.get("diagnostic_plots") {
         Some(v) if !v.is_null() => serde_json::from_value(v.clone()).map_err(|source| {
             AnalyticsError::MalformedSandboxOutput {
@@ -870,11 +879,8 @@ mod tests {
             Field::new("y", DataType::Float64, false),
             Field::new("heavy_usd", DataType::Float64, false),
         ]));
-        let batch = RecordBatch::try_new(
-            schema,
-            vec![y_col, Arc::new(Float64Array::from(heavy))],
-        )
-        .unwrap();
+        let batch =
+            RecordBatch::try_new(schema, vec![y_col, Arc::new(Float64Array::from(heavy))]).unwrap();
         write_parquet(&path, &batch);
 
         let cfg = sci_config();
@@ -905,7 +911,10 @@ mod tests {
                 .iter()
                 .any(|c| c.check == "normality_heavy_usd" && c.status == "failed")
         );
-        let stored = cat.get("norris_ds.heavy_usd").unwrap().expect("trait stored");
+        let stored = cat
+            .get("norris_ds.heavy_usd")
+            .unwrap()
+            .expect("trait stored");
         assert!(stored.is_heavy_tailed);
         assert_eq!(
             stored.recommended_test_family.as_deref(),
@@ -1081,7 +1090,11 @@ mod tests {
         .expect("longley correlation/VIF");
 
         let vif_gnp = env.primary_result["vif"]["gnp"].as_f64().unwrap();
-        assert!(vif_gnp > 10.0, "expected severe VIF > 10 on Longley GNP, got {}", vif_gnp);
+        assert!(
+            vif_gnp > 10.0,
+            "expected severe VIF > 10 on Longley GNP, got {}",
+            vif_gnp
+        );
         assert!(
             env.assumption_checks
                 .iter()
@@ -1117,7 +1130,10 @@ mod tests {
         .expect("power analysis");
 
         let req_n = env.primary_result["required_n_per_group"].as_u64().unwrap();
-        assert_eq!(req_n, 64, "expected n=64 per group for d=0.5, power=0.80, alpha=0.05");
+        assert_eq!(
+            req_n, 64,
+            "expected n=64 per group for d=0.5, power=0.80, alpha=0.05"
+        );
     }
 
     #[test]
@@ -1233,7 +1249,9 @@ mod tests {
         let mut b = 20.0;
         for i in 0..n {
             days.push(format!("2026-01-{:03}", i + 1));
-            let s = 100.0 + 0.2 * (i as f64) + 15.0 * (2.0 * std::f64::consts::PI * (i as f64) / 7.0).sin();
+            let s = 100.0
+                + 0.2 * (i as f64)
+                + 15.0 * (2.0 * std::f64::consts::PI * (i as f64) / 7.0).sin();
             seasonal_series.push(s);
             a += 0.6 + next_step();
             b += 0.5 + next_step();
@@ -1287,7 +1305,11 @@ mod tests {
         let strength = stl_env.primary_result["stl"]["seasonal_strength"]
             .as_f64()
             .unwrap();
-        assert!(strength > 0.90, "expected strong period-7 seasonality, got {}", strength);
+        assert!(
+            strength > 0.90,
+            "expected strong period-7 seasonality, got {}",
+            strength
+        );
         assert_eq!(
             stl_env.primary_result["forecast"]["mean"]
                 .as_array()
@@ -1321,7 +1343,10 @@ mod tests {
         let cc = &walk_env.primary_result["cross_series_correlation"];
         assert!(cc["level_pearson_r"].as_f64().unwrap() > 0.85);
         assert!(cc["first_diff_pearson_r"].as_f64().unwrap().abs() < 0.25);
-        assert_eq!(cc["spurious_nonstationary_correlation"].as_bool(), Some(true));
+        assert_eq!(
+            cc["spurious_nonstationary_correlation"].as_bool(),
+            Some(true)
+        );
         assert_eq!(
             walk_env
                 .recommended_alternative
@@ -1369,6 +1394,10 @@ mod tests {
             .find(|p| p.plot_type == "qq_plot")
             .expect("qq_plot");
         let pts = qq.series[0]["points"].as_array().unwrap();
-        assert!(pts.len() <= 50, "expected <= 50 plot points, got {}", pts.len());
+        assert!(
+            pts.len() <= 50,
+            "expected <= 50 plot points, got {}",
+            pts.len()
+        );
     }
 }
