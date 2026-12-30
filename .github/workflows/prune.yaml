@@ -1,0 +1,14 @@
+name: Prune
+
+on:
+  schedule:
+    - cron: '0 0 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  prune-gh-pages:
+    uses: polecatworks/ci-workflows/.github/workflows/prune-gh-pages.yml@main
+    secrets: inherit

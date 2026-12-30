@@ -1,0 +1,23 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  merge_group:
+    branches: [main]
+
+jobs:
+  backend-test:
+    uses: polecatworks/ci-workflows/.github/workflows/rust-pr-push.yml@main
+    with:
+      working_dir: de-be-container
+
+  frontend-test:
+    uses: polecatworks/ci-workflows/.github/workflows/node-pr-push.yml@main
+    with:
+      working_dir: de-fe-container
+
+  helm-test:
+    uses: polecatworks/ci-workflows/.github/workflows/helm-pr-push.yml@main
+    with:
+      chart_path: charts/data-engine

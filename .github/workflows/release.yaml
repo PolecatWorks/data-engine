@@ -1,0 +1,31 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - '*.*.*'
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  de-be:
+    uses: polecatworks/ci-workflows/.github/workflows/docker-release.yml@main
+    with:
+      component_dir: de-be-container
+      image_name: ghcr.io/polecatworks/data-engine-be
+    secrets: inherit
+
+  de-fe:
+    uses: polecatworks/ci-workflows/.github/workflows/docker-release.yml@main
+    with:
+      component_dir: de-fe-container
+      image_name: ghcr.io/polecatworks/data-engine-fe
+    secrets: inherit
+
+  helm:
+    uses: polecatworks/ci-workflows/.github/workflows/helm-release.yml@main
+    with:
+      chart_path: charts/data-engine
+    secrets: inherit
