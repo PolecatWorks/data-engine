@@ -11,6 +11,7 @@ jobs:
     uses: polecatworks/ci-workflows/.github/workflows/rust-pr-push.yml@main
     with:
       working_dir: de-be-container
+      setup_command: "python3 -m venv .venv-sandbox && .venv-sandbox/bin/pip install -r requirements-sandbox.txt && echo \"DE_BE__SANDBOX__PYTHON_BINARY=$(pwd)/.venv-sandbox/bin/python3\" >> $GITHUB_ENV"
 
   frontend-test:
     uses: polecatworks/ci-workflows/.github/workflows/node-pr-push.yml@main
