@@ -69,8 +69,8 @@ pub struct DatasetProfile {
 }
 
 fn fnv1a_hash(value: &str, seed_idx: usize) -> u64 {
-    let mut hash: u64 = 0xcbf29ce484222325_u64
-        .wrapping_add((seed_idx as u64).wrapping_mul(0x9E3779B97F4A7C15));
+    let mut hash: u64 =
+        0xcbf29ce484222325_u64.wrapping_add((seed_idx as u64).wrapping_mul(0x9E3779B97F4A7C15));
     for byte in value.as_bytes() {
         hash ^= *byte as u64;
         hash = hash.wrapping_mul(0x100000001b3);
@@ -252,10 +252,7 @@ pub fn profile_parquet_dataset(
             .collect();
 
         let numeric_stats = if !numeric_vals.is_empty() {
-            let min = numeric_vals
-                .iter()
-                .copied()
-                .fold(f64::INFINITY, f64::min);
+            let min = numeric_vals.iter().copied().fold(f64::INFINITY, f64::min);
             let max = numeric_vals
                 .iter()
                 .copied()
@@ -381,17 +378,18 @@ fn apply_drift_comparison(
         if let Some(base_field) = base_map.get(curr_field.field_name.as_str()) {
             if let (Some(base_num), Some(curr_num)) =
                 (&base_field.numeric_stats, &curr_field.numeric_stats)
+                && base_num.mean.abs() > 1e-6
+                && curr_num.mean.abs() > 1e-6
             {
-                if base_num.mean.abs() > 1e-6 && curr_num.mean.abs() > 1e-6 {
-                    let ratio = if curr_num.mean.abs() >= base_num.mean.abs() {
-                        curr_num.mean.abs() / base_num.mean.abs()
-                    } else {
-                        base_num.mean.abs() / curr_num.mean.abs()
-                    };
+                let ratio = if curr_num.mean.abs() >= base_num.mean.abs() {
+                    curr_num.mean.abs() / base_num.mean.abs()
+                } else {
+                    base_num.mean.abs() / curr_num.mean.abs()
+                };
 
-                    if ratio >= relative_mean_threshold {
-                        curr_field.epistemic_status = "drifted".to_string();
-                        current.drift_findings.push(DriftFinding {
+                if ratio >= relative_mean_threshold {
+                    curr_field.epistemic_status = "drifted".to_string();
+                    current.drift_findings.push(DriftFinding {
                             drift_type: "numeric_scale_shift".to_string(),
                             field_name: curr_field.field_name.clone(),
                             baseline_mean: Some(base_num.mean),
@@ -402,7 +400,6 @@ fn apply_drift_comparison(
                                 ratio, relative_mean_threshold
                             ),
                         });
-                    }
                 }
             }
         } else {

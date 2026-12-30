@@ -146,8 +146,8 @@ mod tests {
             })
         );
 
-        let cli_hydrate = Cli::try_parse_from(["de-be", "hydrate-builtins"])
-            .expect("parse hydrate-builtins");
+        let cli_hydrate =
+            Cli::try_parse_from(["de-be", "hydrate-builtins"]).expect("parse hydrate-builtins");
         assert_eq!(cli_hydrate.command, Commands::HydrateBuiltins);
 
         let cli_preflight = Cli::try_parse_from([

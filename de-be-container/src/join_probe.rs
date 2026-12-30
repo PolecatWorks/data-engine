@@ -90,9 +90,7 @@ fn scan_parquet_column(
                 if let Some(arr) = col.as_any().downcast_ref::<StringArray>() {
                     for i in 0..arr.len() {
                         if !arr.is_null(i) {
-                            *key_frequencies
-                                .entry(arr.value(i).to_string())
-                                .or_insert(0) += 1;
+                            *key_frequencies.entry(arr.value(i).to_string()).or_insert(0) += 1;
                         }
                     }
                 }
@@ -126,17 +124,17 @@ fn scan_parquet_column(
             if idx == target_idx {
                 continue;
             }
-            if matches!(field.data_type(), DataType::Utf8) {
-                if let Some(arr) = batch.column(idx).as_any().downcast_ref::<StringArray>() {
-                    for i in 0..arr.len().min(25) {
-                        if !arr.is_null(i) {
-                            let s = arr.value(i);
-                            if let Some((p1, rest)) = s.split_once('-') {
-                                if let Some((p2, _)) = rest.split_once('-') {
-                                    non_key_prefixes.insert(format!("{}-{}", p1, p2));
-                                } else {
-                                    non_key_prefixes.insert(p1.to_string());
-                                }
+            if matches!(field.data_type(), DataType::Utf8)
+                && let Some(arr) = batch.column(idx).as_any().downcast_ref::<StringArray>()
+            {
+                for i in 0..arr.len().min(25) {
+                    if !arr.is_null(i) {
+                        let s = arr.value(i);
+                        if let Some((p1, rest)) = s.split_once('-') {
+                            if let Some((p2, _)) = rest.split_once('-') {
+                                non_key_prefixes.insert(format!("{}-{}", p1, p2));
+                            } else {
+                                non_key_prefixes.insert(p1.to_string());
                             }
                         }
                     }
@@ -146,14 +144,14 @@ fn scan_parquet_column(
     }
 
     let distinct_count = key_frequencies.len();
-    let is_sequential_int_surrogate = if !int_values.is_empty() && int_values.len() == distinct_count
-    {
-        let min_i = *int_values.iter().min().unwrap_or(&0);
-        let max_i = *int_values.iter().max().unwrap_or(&0);
-        min_i == 1 && max_i == (distinct_count as i64)
-    } else {
-        false
-    };
+    let is_sequential_int_surrogate =
+        if !int_values.is_empty() && int_values.len() == distinct_count {
+            let min_i = *int_values.iter().min().unwrap_or(&0);
+            let max_i = *int_values.iter().max().unwrap_or(&0);
+            min_i == 1 && max_i == (distinct_count as i64)
+        } else {
+            false
+        };
 
     Ok(ExtractedColumnScan {
         row_count,
@@ -244,64 +242,65 @@ pub fn probe_join(
 
     let max_inclusion = inclusion_left_in_right.max(inclusion_right_in_left);
 
-    let (confidence, epistemic_status, recommended_action, explanation) =
-        if max_inclusion < config.join_inclusion_threshold {
-            (
-                (max_inclusion * 100.0).round() / 100.0,
-                "rejected".to_string(),
-                "do_not_join".to_string(),
-                format!(
-                    "Max inclusion ratio ({:.2}) is below threshold ({:.2}); columns are not joinable.",
-                    max_inclusion, config.join_inclusion_threshold
-                ),
-            )
-        } else if homonym_trap_warning {
-            (
-                0.35,
-                "pending_review".to_string(),
-                "require_steward_verification".to_string(),
-                format!(
-                    "Homonym surrogate key collision warning: '{}.{}' and '{}.{}' both contain sequential integers (1..N), but their entity prefixes ({:?} vs {:?}) belong to disjoint domains.",
-                    left_dataset,
-                    left_field,
-                    right_dataset,
-                    right_field,
-                    left_scan.non_key_prefixes,
-                    right_scan.non_key_prefixes
-                ),
-            )
-        } else if fan_out_risk {
-            (
-                0.65,
-                "pending_review".to_string(),
-                "pre_aggregate_before_join".to_string(),
-                format!(
-                    "Many-to-many (N:M) fan-out trap detected: joining '{}.{}' to '{}.{}' multiplies rows by {:.2}x ({} joined rows vs {} max source rows). Pre-aggregate before joining.",
-                    left_dataset,
-                    left_field,
-                    right_dataset,
-                    right_field,
-                    row_multiplication_factor,
-                    joined_row_count,
-                    base_max_rows
-                ),
-            )
-        } else {
-            (
-                (max_inclusion * 100.0).round() / 100.0,
-                "empirically_tested".to_string(),
-                "sync_joinable_with".to_string(),
-                format!(
-                    "Verified {} join relationship between '{}.{}' and '{}.{}' with {:.1}% inclusion overlap.",
-                    observed_cardinality,
-                    left_dataset,
-                    left_field,
-                    right_dataset,
-                    right_field,
-                    max_inclusion * 100.0
-                ),
-            )
-        };
+    let (confidence, epistemic_status, recommended_action, explanation) = if max_inclusion
+        < config.join_inclusion_threshold
+    {
+        (
+            (max_inclusion * 100.0).round() / 100.0,
+            "rejected".to_string(),
+            "do_not_join".to_string(),
+            format!(
+                "Max inclusion ratio ({:.2}) is below threshold ({:.2}); columns are not joinable.",
+                max_inclusion, config.join_inclusion_threshold
+            ),
+        )
+    } else if homonym_trap_warning {
+        (
+            0.35,
+            "pending_review".to_string(),
+            "require_steward_verification".to_string(),
+            format!(
+                "Homonym surrogate key collision warning: '{}.{}' and '{}.{}' both contain sequential integers (1..N), but their entity prefixes ({:?} vs {:?}) belong to disjoint domains.",
+                left_dataset,
+                left_field,
+                right_dataset,
+                right_field,
+                left_scan.non_key_prefixes,
+                right_scan.non_key_prefixes
+            ),
+        )
+    } else if fan_out_risk {
+        (
+            0.65,
+            "pending_review".to_string(),
+            "pre_aggregate_before_join".to_string(),
+            format!(
+                "Many-to-many (N:M) fan-out trap detected: joining '{}.{}' to '{}.{}' multiplies rows by {:.2}x ({} joined rows vs {} max source rows). Pre-aggregate before joining.",
+                left_dataset,
+                left_field,
+                right_dataset,
+                right_field,
+                row_multiplication_factor,
+                joined_row_count,
+                base_max_rows
+            ),
+        )
+    } else {
+        (
+            (max_inclusion * 100.0).round() / 100.0,
+            "empirically_tested".to_string(),
+            "sync_joinable_with".to_string(),
+            format!(
+                "Verified {} join relationship between '{}.{}' and '{}.{}' with {:.1}% inclusion overlap.",
+                observed_cardinality,
+                left_dataset,
+                left_field,
+                right_dataset,
+                right_field,
+                max_inclusion * 100.0
+            ),
+        )
+    };
 
     Ok(JoinProbeResult {
         left_dataset: left_dataset.to_string(),

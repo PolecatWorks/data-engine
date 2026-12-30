@@ -70,9 +70,7 @@ pub async fn handle_json_rpc(state: &AppState, raw_request: Value) -> Option<Val
         }
         "notifications/initialized" => {
             debug!("MCP client initialized notification received");
-            if id.is_none() {
-                return None;
-            }
+            id.as_ref()?;
             json!({})
         }
         "ping" => {
@@ -111,7 +109,10 @@ pub async fn handle_json_rpc(state: &AppState, raw_request: Value) -> Option<Val
             debug!(tool = tool_name, args = %arguments, "MCP tools/call invoked");
 
             let start = std::time::Instant::now();
-            let res = state.mcp_server.call_tool(state, tool_name, arguments).await;
+            let res = state
+                .mcp_server
+                .call_tool(state, tool_name, arguments)
+                .await;
             let elapsed = start.elapsed();
 
             match res {

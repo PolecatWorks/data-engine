@@ -381,8 +381,7 @@ pub fn execute_query_plan(
         (val, count)
     };
 
-    let scaled_value =
-        ((raw_computed / validation.unit_scale_divisor) * 100.0).round() / 100.0;
+    let scaled_value = ((raw_computed / validation.unit_scale_divisor) * 100.0).round() / 100.0;
 
     let mut datasets_consulted = vec![plan.left_dataset.clone()];
     if let Some(rds) = &plan.right_dataset {

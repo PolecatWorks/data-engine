@@ -14,7 +14,9 @@ fn repo_root() -> Option<PathBuf> {
 #[test]
 fn test_sward_warden_workflow_files_exist_and_legacy_absent() {
     let Some(root) = repo_root() else {
-        println!("Skipping ci_workflows_test: not running in repository workspace (likely container build)");
+        println!(
+            "Skipping ci_workflows_test: not running in repository workspace (likely container build)"
+        );
         return;
     };
     let workflows_dir = root.join(".github/workflows");
@@ -55,7 +57,9 @@ fn test_sward_warden_workflow_files_exist_and_legacy_absent() {
 #[test]
 fn test_docker_publish_workflows_match_sward_warden_pattern() {
     let Some(root) = repo_root() else {
-        println!("Skipping test_docker_publish_workflows_match_sward_warden_pattern: outside repository root");
+        println!(
+            "Skipping test_docker_publish_workflows_match_sward_warden_pattern: outside repository root"
+        );
         return;
     };
     let workflows_dir = root.join(".github/workflows");
@@ -74,9 +78,7 @@ fn test_docker_publish_workflows_match_sward_warden_pattern() {
     assert!(be_yml.contains("docs:"));
     assert!(be_yml.contains("git sparse-checkout set \"docs/rust\""));
     assert!(be_yml.contains("rollout-dev:"));
-    assert!(
-        be_yml.contains("kubectl rollout restart deployment/data-engine-be -n data-agent-dev")
-    );
+    assert!(be_yml.contains("kubectl rollout restart deployment/data-engine-be -n data-agent-dev"));
     assert!(be_yml.contains("name: DE-BE CI Success"));
 
     let fe_yml = fs::read_to_string(workflows_dir.join("de-fe-docker-publish.yml"))
@@ -140,7 +142,9 @@ fn test_helm_and_release_workflows_contract() {
 #[test]
 fn test_integration_and_housekeeping_workflows_contract() {
     let Some(root) = repo_root() else {
-        println!("Skipping test_integration_and_housekeeping_workflows_contract: outside repository root");
+        println!(
+            "Skipping test_integration_and_housekeeping_workflows_contract: outside repository root"
+        );
         return;
     };
     let workflows_dir = root.join(".github/workflows");
@@ -148,10 +152,9 @@ fn test_integration_and_housekeeping_workflows_contract() {
     let it_yaml = fs::read_to_string(workflows_dir.join("integration-test.yaml"))
         .expect("read integration-test.yaml");
     assert!(it_yaml.contains("name: Integration Tests"));
-    assert!(
-        it_yaml
-            .contains("if: needs.check-paths.outputs.run_tests == 'true' && github.event_name == 'merge_group'")
-    );
+    assert!(it_yaml.contains(
+        "if: needs.check-paths.outputs.run_tests == 'true' && github.event_name == 'merge_group'"
+    ));
     assert!(it_yaml.contains("runs-on: polecatworks-runner"));
     assert!(it_yaml.contains("NAMESPACE=\"data-engine-pr-${{ env.PR_NUMBER }}\""));
     assert!(it_yaml.contains("Wait for Docker Images"));
@@ -199,8 +202,9 @@ fn test_dockerfile_helm_chart_and_garden_configs() {
     assert!(values_yaml.contains("virtualService:"));
     assert!(values_yaml.contains("apiPrefix: /api/data-engine/v1"));
 
-    let vs_template = fs::read_to_string(root.join("charts/data-engine/templates/virtualservice.yaml"))
-        .expect("read charts/data-engine/templates/virtualservice.yaml");
+    let vs_template =
+        fs::read_to_string(root.join("charts/data-engine/templates/virtualservice.yaml"))
+            .expect("read charts/data-engine/templates/virtualservice.yaml");
     assert!(vs_template.contains("kind: VirtualService"));
     assert!(vs_template.contains(".Values.virtualService.enabled"));
     assert!(vs_template.contains(".Values.virtualService.apiPrefix"));

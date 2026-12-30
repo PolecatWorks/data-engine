@@ -65,7 +65,12 @@ impl ProvenanceStore {
         let ds_nodes = datasets_consulted
             .iter()
             .enumerate()
-            .map(|(i, ds)| format!("    DS{}[\"{}\"] --> Engine[\"Data-Engine Safe Executor\"]", i, ds))
+            .map(|(i, ds)| {
+                format!(
+                    "    DS{}[\"{}\"] --> Engine[\"Data-Engine Safe Executor\"]",
+                    i, ds
+                )
+            })
             .collect::<Vec<_>>()
             .join("\n");
         let mermaid_lineage = format!(
@@ -87,13 +92,19 @@ impl ProvenanceStore {
             mermaid_lineage,
         };
 
-        let mut guard = self.runs.write().map_err(|_| ProvenanceError::LockPoisoned)?;
+        let mut guard = self
+            .runs
+            .write()
+            .map_err(|_| ProvenanceError::LockPoisoned)?;
         guard.insert(provenance_run_id, run.clone());
         Ok(run)
     }
 
     pub fn get_run(&self, id: &str) -> Result<ProvenanceRun, ProvenanceError> {
-        let guard = self.runs.read().map_err(|_| ProvenanceError::LockPoisoned)?;
+        let guard = self
+            .runs
+            .read()
+            .map_err(|_| ProvenanceError::LockPoisoned)?;
         guard
             .get(id)
             .cloned()

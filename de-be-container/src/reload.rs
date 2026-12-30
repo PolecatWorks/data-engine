@@ -346,7 +346,11 @@ mcp:
             "db0_data_engine_b\n",
         )
         .unwrap();
-        fs::write(v3_invalid_dir.join("persistence/db/connection/password"), "   \n").unwrap();
+        fs::write(
+            v3_invalid_dir.join("persistence/db/connection/password"),
+            "   \n",
+        )
+        .unwrap();
 
         symlink("..2026_12_14_01", secrets_dir.join("..data")).unwrap();
         symlink("..data/persistence", secrets_dir.join("persistence")).unwrap();
@@ -392,7 +396,8 @@ mcp:
         fs::rename(&tmp_link, secrets_dir.join("..data")).unwrap();
 
         let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
-        while handle.metrics().reloads_succeeded_total == 0 && tokio::time::Instant::now() < deadline
+        while handle.metrics().reloads_succeeded_total == 0
+            && tokio::time::Instant::now() < deadline
         {
             tokio::time::sleep(Duration::from_millis(50)).await;
         }

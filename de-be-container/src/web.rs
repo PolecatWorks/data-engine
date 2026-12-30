@@ -32,9 +32,9 @@ use crate::query_engine::{
     execute_query_plan, validate_query_plan,
 };
 use crate::sandbox::{
-    PythonAlgorithmExecuteRequest, PythonAlgorithmExecuteResult,
-    PythonAlgorithmValidationRequest, PythonAlgorithmValidationResult, SandboxError,
-    execute_python_algorithm, validate_python_algorithm,
+    PythonAlgorithmExecuteRequest, PythonAlgorithmExecuteResult, PythonAlgorithmValidationRequest,
+    PythonAlgorithmValidationResult, SandboxError, execute_python_algorithm,
+    validate_python_algorithm,
 };
 use crate::seeder::{GroundTruthManifest, SeederError, seed_validation_suite_with_options};
 use crate::topology::{
@@ -289,14 +289,8 @@ fn v1_routes(mcp_enabled: bool) -> Router<AppState> {
         .route("/queries/validate", post(query_validate_handler))
         .route("/queries/execute", post(query_execute_handler))
         .route("/algorithms", get(algorithms_list_handler))
-        .route(
-            "/algorithms/validate",
-            post(algorithm_validate_handler),
-        )
-        .route(
-            "/algorithms/execute",
-            post(algorithm_execute_handler),
-        )
+        .route("/algorithms/validate", post(algorithm_validate_handler))
+        .route("/algorithms/execute", post(algorithm_execute_handler))
         .route("/fields", get(fields_list_handler))
         .route(
             "/fields/{canonical_id}",
@@ -432,7 +426,9 @@ async fn join_probe_handler(
     Ok(Json(res))
 }
 
-async fn query_validate_handler(Json(plan): Json<SemanticQueryPlan>) -> Json<QueryValidationResult> {
+async fn query_validate_handler(
+    Json(plan): Json<SemanticQueryPlan>,
+) -> Json<QueryValidationResult> {
     Json(validate_query_plan(&plan))
 }
 
@@ -661,10 +657,7 @@ pub(crate) fn execute_visual_recommend_inner(
             req.renderer.as_deref(),
         )?
     } else if let Some(ref pq) = req.parquet_path {
-        let ds_name = req
-            .dataset_name
-            .as_deref()
-            .unwrap_or("dataset");
+        let ds_name = req.dataset_name.as_deref().unwrap_or("dataset");
         recommend_visuals_from_parquet(
             ds_name,
             &PathBuf::from(pq),
@@ -1149,7 +1142,12 @@ mod tests {
             .await
             .expect("algorithms resp");
         assert_eq!(alg_resp.status(), StatusCode::OK);
-        let alg_bytes = alg_resp.into_body().collect().await.expect("body").to_bytes();
+        let alg_bytes = alg_resp
+            .into_body()
+            .collect()
+            .await
+            .expect("body")
+            .to_bytes();
         let alg_json: serde_json::Value = serde_json::from_slice(&alg_bytes).expect("json");
         assert_eq!(alg_json["algorithms"].as_array().expect("arr").len(), 6);
 
@@ -1173,7 +1171,12 @@ mod tests {
             .await
             .expect("seed resp");
         assert_eq!(seed_resp.status(), StatusCode::OK);
-        let seed_bytes = seed_resp.into_body().collect().await.expect("body").to_bytes();
+        let seed_bytes = seed_resp
+            .into_body()
+            .collect()
+            .await
+            .expect("body")
+            .to_bytes();
         let seed_json: serde_json::Value = serde_json::from_slice(&seed_bytes).expect("json");
         assert_eq!(seed_json["stat_traps"].as_array().expect("arr").len(), 4);
 
@@ -1198,10 +1201,20 @@ mod tests {
             .await
             .expect("describe resp");
         assert_eq!(desc_resp.status(), StatusCode::OK);
-        let desc_bytes = desc_resp.into_body().collect().await.expect("body").to_bytes();
+        let desc_bytes = desc_resp
+            .into_body()
+            .collect()
+            .await
+            .expect("body")
+            .to_bytes();
         let desc_json: serde_json::Value = serde_json::from_slice(&desc_bytes).expect("json");
         assert_eq!(desc_json["tool"], "stat_describe_and_check");
-        assert!(!desc_json["provenance_run_id"].as_str().unwrap_or("").is_empty());
+        assert!(
+            !desc_json["provenance_run_id"]
+                .as_str()
+                .unwrap_or("")
+                .is_empty()
+        );
 
         // 4. Verify learned field trait in /api/v1/fields/{canonical_id}
         let verify_payload = serde_json::json!({
@@ -1222,7 +1235,12 @@ mod tests {
             .await
             .expect("verify resp");
         assert_eq!(verify_resp.status(), StatusCode::OK);
-        let verify_bytes = verify_resp.into_body().collect().await.expect("body").to_bytes();
+        let verify_bytes = verify_resp
+            .into_body()
+            .collect()
+            .await
+            .expect("body")
+            .to_bytes();
         let verify_json: serde_json::Value = serde_json::from_slice(&verify_bytes).expect("json");
         assert_eq!(verify_json["epistemic_status"], "verified");
         assert_eq!(verify_json["verified_by"], "steward@example.com");
@@ -1246,9 +1264,17 @@ mod tests {
             .await
             .expect("mcp list resp");
         assert_eq!(mcp_list_resp.status(), StatusCode::OK);
-        let mcp_list_bytes = mcp_list_resp.into_body().collect().await.expect("body").to_bytes();
-        let mcp_list_json: serde_json::Value = serde_json::from_slice(&mcp_list_bytes).expect("json");
-        let tools = mcp_list_json["result"]["tools"].as_array().expect("tools array");
+        let mcp_list_bytes = mcp_list_resp
+            .into_body()
+            .collect()
+            .await
+            .expect("body")
+            .to_bytes();
+        let mcp_list_json: serde_json::Value =
+            serde_json::from_slice(&mcp_list_bytes).expect("json");
+        let tools = mcp_list_json["result"]["tools"]
+            .as_array()
+            .expect("tools array");
         assert_eq!(tools.len(), 12);
         let tool_names: Vec<&str> = tools.iter().map(|t| t["name"].as_str().unwrap()).collect();
         for expected in [
@@ -1260,7 +1286,11 @@ mod tests {
             "stat_regression_fit",
             "stat_timeseries_analyze",
         ] {
-            assert!(tool_names.contains(&expected), "missing MCP tool {}", expected);
+            assert!(
+                tool_names.contains(&expected),
+                "missing MCP tool {}",
+                expected
+            );
         }
 
         let mcp_call_req = serde_json::json!({
@@ -1291,8 +1321,14 @@ mod tests {
             .await
             .expect("mcp call resp");
         assert_eq!(mcp_call_resp.status(), StatusCode::OK);
-        let mcp_call_bytes = mcp_call_resp.into_body().collect().await.expect("body").to_bytes();
-        let mcp_call_json: serde_json::Value = serde_json::from_slice(&mcp_call_bytes).expect("json");
+        let mcp_call_bytes = mcp_call_resp
+            .into_body()
+            .collect()
+            .await
+            .expect("body")
+            .to_bytes();
+        let mcp_call_json: serde_json::Value =
+            serde_json::from_slice(&mcp_call_bytes).expect("json");
         assert_eq!(mcp_call_json["result"]["isError"], false);
         let content_text = mcp_call_json["result"]["content"][0]["text"]
             .as_str()
@@ -1316,7 +1352,12 @@ mod tests {
             .await
             .expect("bench resp");
         assert_eq!(bench_resp.status(), StatusCode::OK);
-        let bench_bytes = bench_resp.into_body().collect().await.expect("body").to_bytes();
+        let bench_bytes = bench_resp
+            .into_body()
+            .collect()
+            .await
+            .expect("body")
+            .to_bytes();
         let bench_json: serde_json::Value = serde_json::from_slice(&bench_bytes).expect("json");
         assert_eq!(
             bench_json["statistical_traps"]["full_protocol_accuracy_pct"],
@@ -1417,7 +1458,8 @@ mod tests {
             .unwrap();
         assert_eq!(rec_resp.status(), StatusCode::OK);
         let rec_json: serde_json::Value =
-            serde_json::from_slice(&rec_resp.into_body().collect().await.unwrap().to_bytes()).unwrap();
+            serde_json::from_slice(&rec_resp.into_body().collect().await.unwrap().to_bytes())
+                .unwrap();
         assert!(!rec_json["recommendations"].as_array().unwrap().is_empty());
 
         // 5. Execute visual query via REST and verify ProvenanceRun
@@ -1444,9 +1486,15 @@ mod tests {
             .unwrap();
         assert_eq!(vq_resp.status(), StatusCode::OK);
         let vq_json: serde_json::Value =
-            serde_json::from_slice(&vq_resp.into_body().collect().await.unwrap().to_bytes()).unwrap();
+            serde_json::from_slice(&vq_resp.into_body().collect().await.unwrap().to_bytes())
+                .unwrap();
         assert_eq!(vq_json["provenance"]["rendered_rows"], 80);
-        assert!(vq_json["provenance"]["provenance_run_id"].as_str().unwrap().starts_with("prov-"));
+        assert!(
+            vq_json["provenance"]["provenance_run_id"]
+                .as_str()
+                .unwrap()
+                .starts_with("prov-")
+        );
 
         // 6. GET /topology/graph, /topology/anatomy/dataset/orders, /topology/mermaid
         let topo_resp = app
@@ -1462,7 +1510,8 @@ mod tests {
             .unwrap();
         assert_eq!(topo_resp.status(), StatusCode::OK);
         let topo_json: serde_json::Value =
-            serde_json::from_slice(&topo_resp.into_body().collect().await.unwrap().to_bytes()).unwrap();
+            serde_json::from_slice(&topo_resp.into_body().collect().await.unwrap().to_bytes())
+                .unwrap();
         assert!(topo_json["nodes"].as_array().unwrap().len() >= 4);
 
         let anat_resp = app
@@ -1500,14 +1549,16 @@ mod tests {
                     .uri("/api/data-engine/v1/mcp")
                     .header("content-type", "application/json")
                     .body(Body::from(
-                        serde_json::json!({"jsonrpc":"2.0","id":10,"method":"tools/list"}).to_string(),
+                        serde_json::json!({"jsonrpc":"2.0","id":10,"method":"tools/list"})
+                            .to_string(),
                     ))
                     .unwrap(),
             )
             .await
             .unwrap();
         let list_json: serde_json::Value =
-            serde_json::from_slice(&list_resp.into_body().collect().await.unwrap().to_bytes()).unwrap();
+            serde_json::from_slice(&list_resp.into_body().collect().await.unwrap().to_bytes())
+                .unwrap();
         let tool_names: Vec<&str> = list_json["result"]["tools"]
             .as_array()
             .unwrap()
@@ -1520,7 +1571,11 @@ mod tests {
             "topology_graph",
             "topology_field_anatomy",
         ] {
-            assert!(tool_names.contains(&expected), "missing MCP tool {}", expected);
+            assert!(
+                tool_names.contains(&expected),
+                "missing MCP tool {}",
+                expected
+            );
         }
 
         let mcp_topo = app
@@ -1546,7 +1601,8 @@ mod tests {
             .await
             .unwrap();
         let mcp_json: serde_json::Value =
-            serde_json::from_slice(&mcp_topo.into_body().collect().await.unwrap().to_bytes()).unwrap();
+            serde_json::from_slice(&mcp_topo.into_body().collect().await.unwrap().to_bytes())
+                .unwrap();
         assert_eq!(mcp_json["result"]["isError"], false);
     }
 
@@ -1584,7 +1640,10 @@ mod tests {
         assert_eq!(init_json["jsonrpc"], "2.0");
         assert_eq!(init_json["id"], 1);
         assert_eq!(init_json["result"]["protocolVersion"], "2024-11-05");
-        assert_eq!(init_json["result"]["capabilities"], serde_json::json!({ "tools": {} }));
+        assert_eq!(
+            init_json["result"]["capabilities"],
+            serde_json::json!({ "tools": {} })
+        );
         assert_eq!(init_json["result"]["serverInfo"]["name"], "data-engine-mcp");
         assert_eq!(
             init_json["result"]["serverInfo"]["version"],
@@ -1635,7 +1694,12 @@ mod tests {
             .unwrap();
         assert_eq!(notif_id_resp.status(), StatusCode::OK);
         let notif_id_json: serde_json::Value = serde_json::from_slice(
-            &notif_id_resp.into_body().collect().await.unwrap().to_bytes(),
+            &notif_id_resp
+                .into_body()
+                .collect()
+                .await
+                .unwrap()
+                .to_bytes(),
         )
         .unwrap();
         assert_eq!(notif_id_json["id"], 2);
@@ -1721,7 +1785,12 @@ mod tests {
             .unwrap();
         assert_eq!(no_method_resp.status(), StatusCode::OK);
         let no_method_json: serde_json::Value = serde_json::from_slice(
-            &no_method_resp.into_body().collect().await.unwrap().to_bytes(),
+            &no_method_resp
+                .into_body()
+                .collect()
+                .await
+                .unwrap()
+                .to_bytes(),
         )
         .unwrap();
         assert_eq!(no_method_json["error"]["code"], -32600);
@@ -1748,7 +1817,12 @@ mod tests {
             .unwrap();
         assert_eq!(bad_method_resp.status(), StatusCode::OK);
         let bad_method_json: serde_json::Value = serde_json::from_slice(
-            &bad_method_resp.into_body().collect().await.unwrap().to_bytes(),
+            &bad_method_resp
+                .into_body()
+                .collect()
+                .await
+                .unwrap()
+                .to_bytes(),
         )
         .unwrap();
         assert_eq!(bad_method_json["error"]["code"], -32601);
@@ -1775,7 +1849,12 @@ mod tests {
             .unwrap();
         assert_eq!(missing_name_resp.status(), StatusCode::OK);
         let missing_name_json: serde_json::Value = serde_json::from_slice(
-            &missing_name_resp.into_body().collect().await.unwrap().to_bytes(),
+            &missing_name_resp
+                .into_body()
+                .collect()
+                .await
+                .unwrap()
+                .to_bytes(),
         )
         .unwrap();
         assert_eq!(missing_name_json["error"]["code"], -32602);

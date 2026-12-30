@@ -91,7 +91,10 @@ impl TopologyCatalog {
         Ok(guard.datasets.values().cloned().collect())
     }
 
-    pub fn get_dataset(&self, id_or_name: &str) -> Result<Option<CatalogDatasetRecord>, VisualsError> {
+    pub fn get_dataset(
+        &self,
+        id_or_name: &str,
+    ) -> Result<Option<CatalogDatasetRecord>, VisualsError> {
         let guard = self.inner.read().map_err(|_| VisualsError::LockPoisoned)?;
         let key = normalize_id(id_or_name);
         Ok(guard
@@ -460,14 +463,11 @@ async fn fetch_graphrag_subgraph(
     hops: u8,
     include_forbidden: bool,
 ) -> Result<GraphragSubgraphResponse, VisualsError> {
-    let stripped = base_url
-        .trim()
-        .strip_prefix("http://")
-        .ok_or_else(|| {
-            VisualsError::GraphragOverlay(
-                "only http:// GraphRAG URLs are supported by internal overlay client".to_string(),
-            )
-        })?;
+    let stripped = base_url.trim().strip_prefix("http://").ok_or_else(|| {
+        VisualsError::GraphragOverlay(
+            "only http:// GraphRAG URLs are supported by internal overlay client".to_string(),
+        )
+    })?;
     let (host_port, base_path) = match stripped.find('/') {
         Some(pos) => (&stripped[..pos], stripped[pos..].trim_end_matches('/')),
         None => (stripped, ""),
@@ -598,9 +598,7 @@ pub async fn build_topology_graph(
         })
         .collect();
 
-    let include_fields = query
-        .include_fields
-        .unwrap_or(scoped_datasets.len() <= 15);
+    let include_fields = query.include_fields.unwrap_or(scoped_datasets.len() <= 15);
 
     let mut nodes_map: BTreeMap<String, TopologyNode> = BTreeMap::new();
     let mut edges_vec: Vec<TopologyEdge> = Vec::new();
@@ -765,7 +763,9 @@ pub async fn build_topology_graph(
                             inclusion_ratio: None,
                             fan_out_warning: None,
                             filter_invariant: None,
-                            steward_notes: Some("Statistical confounder (Simpson's paradox guard)".to_string()),
+                            steward_notes: Some(
+                                "Statistical confounder (Simpson's paradox guard)".to_string(),
+                            ),
                         });
                     }
                 }
@@ -807,12 +807,9 @@ pub async fn build_topology_graph(
             continue;
         }
 
-        let is_multi_chasm =
-            multi_cardinality_counts.get(&left_ds).copied().unwrap_or(0) >= 2;
+        let is_multi_chasm = multi_cardinality_counts.get(&left_ds).copied().unwrap_or(0) >= 2;
         let fan_out_warning = if j.predicate == "JOINABLE_WITH"
-            && (j.probe.fan_out_risk
-                || j.probe.observed_cardinality == "N:M"
-                || is_multi_chasm)
+            && (j.probe.fan_out_risk || j.probe.observed_cardinality == "N:M" || is_multi_chasm)
         {
             Some(FanOutWarning {
                 multiplier_estimate: j.probe.row_multiplication_factor.max(1.5),
@@ -856,128 +853,122 @@ pub async fn build_topology_graph(
 
     // 3. Fuse GraphRAG Layer 2 semantic ontology overlay (with graceful degradation)
     let mut graphrag_overlay_degraded = false;
-    if include_semantics {
-        if let Some(ref base_url) = config.graphrag_base_url {
-            let ds_names: Vec<String> = scoped_datasets
-                .iter()
-                .map(|d| d.canonical_id.clone())
-                .collect();
-            match fetch_graphrag_subgraph(base_url.as_str(), &ds_names, hops, include_forbidden).await {
-                Ok(gr) => {
-                    // Build lookup from GraphRAG field node id -> canonical "ds.field" id
-                    let mut gr_id_remap: HashMap<String, String> = HashMap::new();
-                    for gn in &gr.nodes {
-                        if let Some(canon) = gn
-                            .properties
-                            .get("canonical_id")
-                            .and_then(|v| v.as_str())
-                            && nodes_map.contains_key(canon)
-                        {
-                            gr_id_remap.insert(gn.id.clone(), canon.to_string());
-                        }
-                    }
-
-                    for gn in gr.nodes {
-                        let mapped_id = gr_id_remap
-                            .get(&gn.id)
-                            .cloned()
-                            .unwrap_or_else(|| gn.id.clone());
-                        if nodes_map.contains_key(&mapped_id) {
-                            continue;
-                        }
-                        let kind = match gn.label.as_str() {
-                            "BusinessConcept" => "business_concept",
-                            "BusinessMetric" => "business_metric",
-                            "CommunitySummary" => "community_summary",
-                            "Dataset" => "dataset",
-                            "Field" => "field",
-                            _ => "business_concept",
-                        };
-                        nodes_map.insert(
-                            mapped_id.clone(),
-                            TopologyNode {
-                                id: mapped_id,
-                                kind: kind.to_string(),
-                                layer: gn.layer,
-                                parent_id: None,
-                                label: gn.id,
-                                subtitle: Some(gn.description),
-                                epistemic_status: gn.epistemic_status,
-                                confidence: gn.confidence,
-                                badges: vec![gn.label],
-                                field_count: None,
-                                metadata: json!({
-                                    "verified_by": gn.verified_by,
-                                    "properties": gn.properties,
-                                }),
-                            },
-                        );
-                    }
-
-                    for ge in gr.edges {
-                        let src = gr_id_remap
-                            .get(&ge.source_id)
-                            .cloned()
-                            .unwrap_or(ge.source_id);
-                        let tgt = gr_id_remap
-                            .get(&ge.target_id)
-                            .cloned()
-                            .unwrap_or(ge.target_id);
-                        if !nodes_map.contains_key(&src) || !nodes_map.contains_key(&tgt) {
-                            continue;
-                        }
-                        let edge_id = format!("gr_{}_{}_{}", src, ge.predicate, tgt);
-                        if edges_vec
-                            .iter()
-                            .any(|e| e.source_id == src && e.predicate == ge.predicate && e.target_id == tgt)
-                        {
-                            continue;
-                        }
-                        edges_vec.push(TopologyEdge {
-                            id: edge_id,
-                            source_id: src,
-                            target_id: tgt,
-                            predicate: ge.predicate,
-                            cardinality: ge
-                                .properties
-                                .get("cardinality")
-                                .and_then(|v| v.as_str())
-                                .map(str::to_string),
-                            epistemic_status: ge.epistemic_status,
-                            confidence: ge.confidence,
-                            inclusion_ratio: ge
-                                .properties
-                                .get("inclusion_ratio")
-                                .and_then(|v| v.as_f64()),
-                            fan_out_warning: None,
-                            filter_invariant: None,
-                            steward_notes: ge
-                                .properties
-                                .get("rejection_reason")
-                                .and_then(|v| v.as_str())
-                                .map(str::to_string),
-                        });
-                    }
-
-                    for gc in gr.communities {
-                        communities.push(TopologyCommunity {
-                            id: gc.id,
-                            label: gc.label,
-                            member_node_ids: gc
-                                .member_node_ids
-                                .into_iter()
-                                .map(|m| gr_id_remap.get(&m).cloned().unwrap_or(m))
-                                .collect(),
-                        });
+    if include_semantics && let Some(ref base_url) = config.graphrag_base_url {
+        let ds_names: Vec<String> = scoped_datasets
+            .iter()
+            .map(|d| d.canonical_id.clone())
+            .collect();
+        match fetch_graphrag_subgraph(base_url.as_str(), &ds_names, hops, include_forbidden).await {
+            Ok(gr) => {
+                // Build lookup from GraphRAG field node id -> canonical "ds.field" id
+                let mut gr_id_remap: HashMap<String, String> = HashMap::new();
+                for gn in &gr.nodes {
+                    if let Some(canon) = gn.properties.get("canonical_id").and_then(|v| v.as_str())
+                        && nodes_map.contains_key(canon)
+                    {
+                        gr_id_remap.insert(gn.id.clone(), canon.to_string());
                     }
                 }
-                Err(err) => {
-                    tracing::warn!(
-                        error = %err,
-                        "GraphRAG overlay fetch failed; returning topology in degraded mode"
+
+                for gn in gr.nodes {
+                    let mapped_id = gr_id_remap
+                        .get(&gn.id)
+                        .cloned()
+                        .unwrap_or_else(|| gn.id.clone());
+                    if nodes_map.contains_key(&mapped_id) {
+                        continue;
+                    }
+                    let kind = match gn.label.as_str() {
+                        "BusinessConcept" => "business_concept",
+                        "BusinessMetric" => "business_metric",
+                        "CommunitySummary" => "community_summary",
+                        "Dataset" => "dataset",
+                        "Field" => "field",
+                        _ => "business_concept",
+                    };
+                    nodes_map.insert(
+                        mapped_id.clone(),
+                        TopologyNode {
+                            id: mapped_id,
+                            kind: kind.to_string(),
+                            layer: gn.layer,
+                            parent_id: None,
+                            label: gn.id,
+                            subtitle: Some(gn.description),
+                            epistemic_status: gn.epistemic_status,
+                            confidence: gn.confidence,
+                            badges: vec![gn.label],
+                            field_count: None,
+                            metadata: json!({
+                                "verified_by": gn.verified_by,
+                                "properties": gn.properties,
+                            }),
+                        },
                     );
-                    graphrag_overlay_degraded = true;
                 }
+
+                for ge in gr.edges {
+                    let src = gr_id_remap
+                        .get(&ge.source_id)
+                        .cloned()
+                        .unwrap_or(ge.source_id);
+                    let tgt = gr_id_remap
+                        .get(&ge.target_id)
+                        .cloned()
+                        .unwrap_or(ge.target_id);
+                    if !nodes_map.contains_key(&src) || !nodes_map.contains_key(&tgt) {
+                        continue;
+                    }
+                    let edge_id = format!("gr_{}_{}_{}", src, ge.predicate, tgt);
+                    if edges_vec.iter().any(|e| {
+                        e.source_id == src && e.predicate == ge.predicate && e.target_id == tgt
+                    }) {
+                        continue;
+                    }
+                    edges_vec.push(TopologyEdge {
+                        id: edge_id,
+                        source_id: src,
+                        target_id: tgt,
+                        predicate: ge.predicate,
+                        cardinality: ge
+                            .properties
+                            .get("cardinality")
+                            .and_then(|v| v.as_str())
+                            .map(str::to_string),
+                        epistemic_status: ge.epistemic_status,
+                        confidence: ge.confidence,
+                        inclusion_ratio: ge
+                            .properties
+                            .get("inclusion_ratio")
+                            .and_then(|v| v.as_f64()),
+                        fan_out_warning: None,
+                        filter_invariant: None,
+                        steward_notes: ge
+                            .properties
+                            .get("rejection_reason")
+                            .and_then(|v| v.as_str())
+                            .map(str::to_string),
+                    });
+                }
+
+                for gc in gr.communities {
+                    communities.push(TopologyCommunity {
+                        id: gc.id,
+                        label: gc.label,
+                        member_node_ids: gc
+                            .member_node_ids
+                            .into_iter()
+                            .map(|m| gr_id_remap.get(&m).cloned().unwrap_or(m))
+                            .collect(),
+                    });
+                }
+            }
+            Err(err) => {
+                tracing::warn!(
+                    error = %err,
+                    "GraphRAG overlay fetch failed; returning topology in degraded mode"
+                );
+                graphrag_overlay_degraded = true;
             }
         }
     }
@@ -996,8 +987,12 @@ pub async fn build_topology_graph(
         };
         let mut adj: HashMap<&str, Vec<&str>> = HashMap::new();
         for e in &edges_vec {
-            adj.entry(e.source_id.as_str()).or_default().push(e.target_id.as_str());
-            adj.entry(e.target_id.as_str()).or_default().push(e.source_id.as_str());
+            adj.entry(e.source_id.as_str())
+                .or_default()
+                .push(e.target_id.as_str());
+            adj.entry(e.target_id.as_str())
+                .or_default()
+                .push(e.source_id.as_str());
         }
         let mut visited: HashSet<String> = HashSet::new();
         let mut q: VecDeque<(String, u8)> = VecDeque::new();
@@ -1034,11 +1029,16 @@ pub async fn build_topology_graph(
     // 6. Deterministic sort + bounds enforcement (zero dangling edges)
     let mut nodes: Vec<TopologyNode> = nodes_map.into_values().collect();
     nodes.sort_by(|a, b| {
-        (Reverse(a.layer), epistemic_priority(&a.epistemic_status), &a.id).cmp(&(
-            Reverse(b.layer),
-            epistemic_priority(&b.epistemic_status),
-            &b.id,
-        ))
+        (
+            Reverse(a.layer),
+            epistemic_priority(&a.epistemic_status),
+            &a.id,
+        )
+            .cmp(&(
+                Reverse(b.layer),
+                epistemic_priority(&b.epistemic_status),
+                &b.id,
+            ))
     });
     let total_nodes = nodes.len();
     let nodes_truncated = total_nodes > config.max_topology_nodes;
@@ -1078,7 +1078,9 @@ pub async fn build_topology_graph(
             let h_set: HashSet<&str> = h_nodes.iter().map(String::as_str).collect();
             let h_edges: Vec<String> = filtered_edges
                 .iter()
-                .filter(|e| h_set.contains(e.source_id.as_str()) || h_set.contains(e.target_id.as_str()))
+                .filter(|e| {
+                    h_set.contains(e.source_id.as_str()) || h_set.contains(e.target_id.as_str())
+                })
                 .filter(|e| e.predicate == "JOINABLE_WITH" || e.predicate == "COMPUTED_FROM")
                 .map(|e| e.id.clone())
                 .collect();
@@ -1161,7 +1163,9 @@ fn insert_schema_path(
         return;
     }
 
-    let existing_pos = roots.iter().position(|n| n.name == seg && n.node_kind != "field");
+    let existing_pos = roots
+        .iter()
+        .position(|n| n.name == seg && n.node_kind != "field");
     let container_idx = if let Some(pos) = existing_pos {
         pos
     } else {
@@ -1206,7 +1210,10 @@ pub fn build_dataset_anatomy(
     for field in &ds.profile.fields {
         let canonical = format!("{}.{}", ds.canonical_id, field.field_name);
         let stat_trait = field_catalog.get(&canonical)?;
-        let is_pk = ds.profile.candidate_primary_keys.contains(&field.field_name);
+        let is_pk = ds
+            .profile
+            .candidate_primary_keys
+            .contains(&field.field_name);
         let segments: Vec<&str> = field.field_name.split('.').collect();
         insert_schema_path(&mut schema_tree, &segments, "", field, is_pk, stat_trait);
     }
@@ -1323,7 +1330,10 @@ pub fn build_join_anatomy(
         (None, None)
     } else {
         (
-            Some(format!("CAST(l.{} AS {})", join.probe.left_field, right_type)),
+            Some(format!(
+                "CAST(l.{} AS {})",
+                join.probe.left_field, right_type
+            )),
             Some(format!(
                 "Arrow type mismatch: {}.{} is '{}' while {}.{} is '{}'; explicit cast required.",
                 join.probe.left_dataset,
@@ -1366,10 +1376,7 @@ pub fn build_join_anatomy(
 
     let explore_sql_template = format!(
         "SELECT l.*, r.* FROM {} l JOIN {} r ON l.{} = r.{} LIMIT 1000",
-        left_card.dataset_id,
-        right_card.dataset_id,
-        join.probe.left_field,
-        join.probe.right_field
+        left_card.dataset_id, right_card.dataset_id, join.probe.left_field, join.probe.right_field
     );
 
     Ok(JoinAnatomyResponse {
@@ -1410,11 +1417,8 @@ pub fn build_join_anatomy(
 pub fn export_topology_mermaid(graph: SemanticTopologyGraph) -> TopologyMermaidResponse {
     if graph.lens == "er_join" {
         let mut lines = vec!["erDiagram".to_string()];
-        let datasets: Vec<&TopologyNode> = graph
-            .nodes
-            .iter()
-            .filter(|n| n.kind == "dataset")
-            .collect();
+        let datasets: Vec<&TopologyNode> =
+            graph.nodes.iter().filter(|n| n.kind == "dataset").collect();
         for ds in &datasets {
             let entity_id = normalize_id(&ds.id).to_ascii_uppercase();
             lines.push(format!("    {} {{", entity_id));
@@ -1608,12 +1612,18 @@ mod tests {
         let dir = tempdir().unwrap();
         seed_validation_suite_with_options(42, 40, dir.path(), false).unwrap();
         let orders_pq = dir.path().join("sales_orders.parquet");
-        let prof = profile_parquet_dataset("wave1_orders", &orders_pq, &sample_profiler_cfg(), None)
-            .unwrap();
+        let prof =
+            profile_parquet_dataset("wave1_orders", &orders_pq, &sample_profiler_cfg(), None)
+                .unwrap();
 
         let catalog = TopologyCatalog::default();
         catalog
-            .upsert_dataset("s3://lake", "1 row per order", Some(orders_pq.to_string_lossy().to_string()), prof)
+            .upsert_dataset(
+                "s3://lake",
+                "1 row per order",
+                Some(orders_pq.to_string_lossy().to_string()),
+                prof,
+            )
             .unwrap();
 
         let cfg = VisualsConfig {
@@ -1635,8 +1645,18 @@ mod tests {
         server_handle.abort();
 
         assert!(!graph.graphrag_overlay_degraded);
-        assert!(graph.nodes.iter().any(|n| n.id == "net_revenue" && n.layer == 2));
-        assert!(graph.nodes.iter().any(|n| n.id == "wave1_orders" && n.layer == 1));
+        assert!(
+            graph
+                .nodes
+                .iter()
+                .any(|n| n.id == "net_revenue" && n.layer == 2)
+        );
+        assert!(
+            graph
+                .nodes
+                .iter()
+                .any(|n| n.id == "wave1_orders" && n.layer == 1)
+        );
         assert!(graph.edges.iter().any(|e| {
             e.source_id == "net_revenue"
                 && e.predicate == "COMPUTED_FROM"
@@ -1650,8 +1670,9 @@ mod tests {
         let dir = tempdir().unwrap();
         seed_validation_suite_with_options(42, 30, dir.path(), false).unwrap();
         let orders_pq = dir.path().join("sales_orders.parquet");
-        let prof = profile_parquet_dataset("wave1_orders", &orders_pq, &sample_profiler_cfg(), None)
-            .unwrap();
+        let prof =
+            profile_parquet_dataset("wave1_orders", &orders_pq, &sample_profiler_cfg(), None)
+                .unwrap();
 
         let catalog = TopologyCatalog::default();
         catalog
@@ -1659,9 +1680,7 @@ mod tests {
             .unwrap();
 
         let cfg = VisualsConfig {
-            graphrag_base_url: Some(
-                url::Url::parse("http://127.0.0.1:1/api/graphrag/v1").unwrap(),
-            ),
+            graphrag_base_url: Some(url::Url::parse("http://127.0.0.1:1/api/graphrag/v1").unwrap()),
             ..Default::default()
         };
         let graph = build_topology_graph(
@@ -1675,7 +1694,12 @@ mod tests {
         .expect("degraded topology graph must still succeed");
 
         assert!(graph.graphrag_overlay_degraded);
-        assert!(graph.nodes.iter().any(|n| n.id == "wave1_orders" && n.layer == 1));
+        assert!(
+            graph
+                .nodes
+                .iter()
+                .any(|n| n.id == "wave1_orders" && n.layer == 1)
+        );
     }
 
     #[tokio::test]
@@ -1685,21 +1709,75 @@ mod tests {
         let p_cfg = sample_profiler_cfg();
         let c_cfg = sample_compute_cfg();
 
-        let orders = profile_parquet_dataset("orders", &dir.path().join("sales_orders.parquet"), &p_cfg, None).unwrap();
-        let w1_pay = profile_parquet_dataset("payment_events", &dir.path().join("payment_events_wave1.parquet"), &p_cfg, None).unwrap();
-        let w3_pay = profile_parquet_dataset("payment_events", &dir.path().join("payment_events_wave3.parquet"), &p_cfg, Some(&w1_pay)).unwrap();
-        let items = profile_parquet_dataset("order_items", &dir.path().join("order_items.parquet"), &p_cfg, None).unwrap();
-        let payments = profile_parquet_dataset("order_payments", &dir.path().join("order_payments.parquet"), &p_cfg, None).unwrap();
-        let billing = profile_parquet_dataset("billing_subscriptions", &dir.path().join("billing_subscriptions.parquet"), &p_cfg, None).unwrap();
-        let leads = profile_parquet_dataset("marketing_leads", &dir.path().join("marketing_leads.parquet"), &p_cfg, None).unwrap();
+        let orders = profile_parquet_dataset(
+            "orders",
+            &dir.path().join("sales_orders.parquet"),
+            &p_cfg,
+            None,
+        )
+        .unwrap();
+        let w1_pay = profile_parquet_dataset(
+            "payment_events",
+            &dir.path().join("payment_events_wave1.parquet"),
+            &p_cfg,
+            None,
+        )
+        .unwrap();
+        let w3_pay = profile_parquet_dataset(
+            "payment_events",
+            &dir.path().join("payment_events_wave3.parquet"),
+            &p_cfg,
+            Some(&w1_pay),
+        )
+        .unwrap();
+        let items = profile_parquet_dataset(
+            "order_items",
+            &dir.path().join("order_items.parquet"),
+            &p_cfg,
+            None,
+        )
+        .unwrap();
+        let payments = profile_parquet_dataset(
+            "order_payments",
+            &dir.path().join("order_payments.parquet"),
+            &p_cfg,
+            None,
+        )
+        .unwrap();
+        let billing = profile_parquet_dataset(
+            "billing_subscriptions",
+            &dir.path().join("billing_subscriptions.parquet"),
+            &p_cfg,
+            None,
+        )
+        .unwrap();
+        let leads = profile_parquet_dataset(
+            "marketing_leads",
+            &dir.path().join("marketing_leads.parquet"),
+            &p_cfg,
+            None,
+        )
+        .unwrap();
 
         let catalog = TopologyCatalog::default();
-        catalog.upsert_dataset("s3://lake", "1 row per order", None, orders).unwrap();
-        catalog.upsert_dataset("s3://lake", "1 row per payment event", None, w3_pay).unwrap();
-        catalog.upsert_dataset("s3://lake", "1 row per item", None, items).unwrap();
-        catalog.upsert_dataset("s3://lake", "1 row per payment", None, payments).unwrap();
-        catalog.upsert_dataset("postgres://billing", "1 row per sub", None, billing).unwrap();
-        catalog.upsert_dataset("postgres://mkt", "1 row per lead", None, leads).unwrap();
+        catalog
+            .upsert_dataset("s3://lake", "1 row per order", None, orders)
+            .unwrap();
+        catalog
+            .upsert_dataset("s3://lake", "1 row per payment event", None, w3_pay)
+            .unwrap();
+        catalog
+            .upsert_dataset("s3://lake", "1 row per item", None, items)
+            .unwrap();
+        catalog
+            .upsert_dataset("s3://lake", "1 row per payment", None, payments)
+            .unwrap();
+        catalog
+            .upsert_dataset("postgres://billing", "1 row per sub", None, billing)
+            .unwrap();
+        catalog
+            .upsert_dataset("postgres://mkt", "1 row per lead", None, leads)
+            .unwrap();
 
         // TRAP-01: FORBIDDEN_JOIN
         let trap1_probe = probe_join(
@@ -1824,9 +1902,12 @@ mod tests {
             .upsert_dataset("mongodb://events", "1 doc per event", None, profile)
             .unwrap();
 
-        let anatomy =
-            build_dataset_anatomy("events_nested", &catalog, &FieldStatisticalCatalog::default())
-                .expect("nested anatomy");
+        let anatomy = build_dataset_anatomy(
+            "events_nested",
+            &catalog,
+            &FieldStatisticalCatalog::default(),
+        )
+        .expect("nested anatomy");
 
         let customer = anatomy
             .schema_tree
@@ -1838,14 +1919,24 @@ mod tests {
             .iter()
             .find(|n| n.name == "address" && n.node_kind == "struct")
             .expect("address struct node");
-        assert!(address.children.iter().any(|n| n.name == "zip" && n.node_kind == "field"));
+        assert!(
+            address
+                .children
+                .iter()
+                .any(|n| n.name == "zip" && n.node_kind == "field")
+        );
 
         let items = anatomy
             .schema_tree
             .iter()
             .find(|n| n.name == "items[]" && n.node_kind == "list")
             .expect("items[] list node");
-        assert!(items.children.iter().any(|n| n.name == "sku" && n.node_kind == "field"));
+        assert!(
+            items
+                .children
+                .iter()
+                .any(|n| n.name == "sku" && n.node_kind == "field")
+        );
     }
 
     #[test]

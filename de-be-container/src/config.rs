@@ -197,8 +197,7 @@ impl DatabaseConfig {
             return Err(DatabaseConfigError::EmptyPassword);
         }
         if let Some(ref role) = self.role
-            && (role.is_empty()
-                || !role.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'))
+            && (role.is_empty() || !role.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'))
         {
             return Err(DatabaseConfigError::InvalidRole);
         }
@@ -293,7 +292,13 @@ impl SandboxConfig {
         if self.backend == SandboxBackend::Namespace {
             return Err(SandboxConfigError::UnsupportedBackendNamespace);
         }
-        if self.python_binary.as_os_str().to_string_lossy().trim().is_empty() {
+        if self
+            .python_binary
+            .as_os_str()
+            .to_string_lossy()
+            .trim()
+            .is_empty()
+        {
             return Err(SandboxConfigError::EmptyPythonBinary);
         }
         if self.timeout_ms == 0 {
@@ -538,7 +543,8 @@ service:
   log_level: "info"
 "#;
         let mut tmp = NamedTempFile::new().expect("create temp yaml");
-        tmp.write_all(incomplete_yaml.as_bytes()).expect("write yaml");
+        tmp.write_all(incomplete_yaml.as_bytes())
+            .expect("write yaml");
         assert!(matches!(
             AppConfig::load(tmp.path(), None),
             Err(ConfigError::Load(_))
@@ -605,7 +611,9 @@ service:
         cfg.profiler.max_sample_rows = 0;
         assert!(matches!(
             cfg.validate(),
-            Err(ConfigError::Profiler(ProfilerConfigError::ZeroMaxSampleRows))
+            Err(ConfigError::Profiler(
+                ProfilerConfigError::ZeroMaxSampleRows
+            ))
         ));
 
         cfg.profiler.max_sample_rows = 1000;
@@ -724,7 +732,8 @@ service:
 
     #[test]
     fn test_service_config_rejects_invalid_host_at_parse_boundary() {
-        let bad_host_yaml = sample_yaml().replace(r#"host: "127.0.0.1""#, r#"host: "not-a-valid-ip""#);
+        let bad_host_yaml =
+            sample_yaml().replace(r#"host: "127.0.0.1""#, r#"host: "not-a-valid-ip""#);
         let mut tmp = NamedTempFile::new().expect("create temp yaml");
         tmp.write_all(bad_host_yaml.as_bytes()).expect("write yaml");
         assert!(matches!(

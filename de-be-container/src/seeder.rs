@@ -339,14 +339,14 @@ pub fn seed_validation_suite(
     let mut w3_client_ids = Vec::with_capacity(base_row_count);
     let mut w3_amounts_cents = Vec::with_capacity(base_row_count);
 
-    for idx in 0..base_row_count {
+    for (idx, party_uuid) in party_uuids.iter().enumerate().take(base_row_count) {
         let amt_usd = 100.0 + ((idx % 41) as f64); // Mean ~120.0 USD
         w1_event_ids.push(format!("EVT-W1-{:05}", idx + 1));
-        w1_user_ids.push(party_uuids[idx].clone());
+        w1_user_ids.push(party_uuid.clone());
         w1_amounts_usd.push(amt_usd);
 
         w3_event_ids.push(format!("EVT-W3-{:05}", idx + 1));
-        w3_client_ids.push(party_uuids[idx].clone());
+        w3_client_ids.push(party_uuid.clone());
         w3_amounts_cents.push(amt_usd * 100.0); // 100x shift to cents (~12000.0)
     }
 
@@ -366,10 +366,7 @@ pub fn seed_validation_suite(
             Arc::new(Float64Array::from(w1_amounts_usd)),
         ],
     )?;
-    write_parquet_batch(
-        &output_dir.join("payment_events_wave1.parquet"),
-        &w1_batch,
-    )?;
+    write_parquet_batch(&output_dir.join("payment_events_wave1.parquet"), &w1_batch)?;
 
     let w3_schema = Arc::new(Schema::new(vec![
         Field::new("event_id", DataType::Utf8, false),
@@ -384,10 +381,7 @@ pub fn seed_validation_suite(
             Arc::new(Float64Array::from(w3_amounts_cents)),
         ],
     )?;
-    write_parquet_batch(
-        &output_dir.join("payment_events_wave3.parquet"),
-        &w3_batch,
-    )?;
+    write_parquet_batch(&output_dir.join("payment_events_wave3.parquet"), &w3_batch)?;
 
     let expected_fanout_multiplier =
         (naive_fanout_inflated_revenue_usd / true_total_order_revenue_usd * 100.0).round() / 100.0;

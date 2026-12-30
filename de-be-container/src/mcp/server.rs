@@ -15,8 +15,8 @@ use serde_json::{Value, json};
 use crate::analytics::{
     StatCorrelationVifRequest, StatDescribeRequest, StatHypothesisTestRequest,
     StatPowerAnalysisRequest, StatRegressionFitRequest, StatTimeseriesAnalyzeRequest,
-    run_stat_correlation_vif, run_stat_describe, run_stat_hypothesis_test,
-    run_stat_power_analysis, run_stat_regression_fit, run_stat_timeseries_analyze,
+    run_stat_correlation_vif, run_stat_describe, run_stat_hypothesis_test, run_stat_power_analysis,
+    run_stat_regression_fit, run_stat_timeseries_analyze,
 };
 use crate::mcp::McpError;
 use crate::topology::{
@@ -31,7 +31,9 @@ use crate::web::{AppState, execute_visual_query_inner, execute_visual_recommend_
 
 #[derive(Debug, Clone, Deserialize, Serialize, schemars::JsonSchema)]
 pub struct HelloMcpRequest {
-    #[schemars(description = "Optional name of the caller or entity to greet (defaults to 'world').")]
+    #[schemars(
+        description = "Optional name of the caller or entity to greet (defaults to 'world')."
+    )]
     pub name: Option<String>,
 }
 
@@ -40,7 +42,9 @@ pub struct AlgorithmBrowseMcpRequest {}
 
 #[derive(Debug, Clone, Deserialize, Serialize, schemars::JsonSchema)]
 pub struct StatDescribeMcpRequest {
-    #[schemars(description = "Dataset input binding object containing dataset_name and parquet_path.")]
+    #[schemars(
+        description = "Dataset input binding object containing dataset_name and parquet_path."
+    )]
     pub input_binding: Value,
     #[schemars(description = "List of numeric column names to describe and diagnose.")]
     pub columns: Vec<String>,
@@ -50,9 +54,13 @@ pub struct StatDescribeMcpRequest {
 
 #[derive(Debug, Clone, Deserialize, Serialize, schemars::JsonSchema)]
 pub struct StatHypothesisTestMcpRequest {
-    #[schemars(description = "Dataset input binding object containing dataset_name and parquet_path.")]
+    #[schemars(
+        description = "Dataset input binding object containing dataset_name and parquet_path."
+    )]
     pub input_binding: Value,
-    #[schemars(description = "Hypothesis test method (e.g. welch_t, mann_whitney_u, anova, kruskal_wallis, chi2_independence).")]
+    #[schemars(
+        description = "Hypothesis test method (e.g. welch_t, mann_whitney_u, anova, kruskal_wallis, chi2_independence)."
+    )]
     pub method: String,
     #[schemars(description = "Primary measurement or outcome column name.")]
     pub value_col: String,
@@ -62,11 +70,15 @@ pub struct StatHypothesisTestMcpRequest {
     pub col_a: Option<String>,
     #[schemars(description = "Second column name for paired tests.")]
     pub col_b: Option<String>,
-    #[schemars(description = "Segment column name for multi-segment testing with multiple-comparison correction.")]
+    #[schemars(
+        description = "Segment column name for multi-segment testing with multiple-comparison correction."
+    )]
     pub segment_col: Option<String>,
     #[schemars(description = "Stratification column name for Simpson's paradox detection.")]
     pub stratify_by: Option<String>,
-    #[schemars(description = "Multiple-comparison correction method (e.g. none, bonferroni, fdr_bh).")]
+    #[schemars(
+        description = "Multiple-comparison correction method (e.g. none, bonferroni, fdr_bh)."
+    )]
     pub correction: Option<String>,
     #[schemars(description = "Alternative hypothesis ('two-sided', 'less', or 'greater').")]
     pub alternative: Option<String>,
@@ -78,7 +90,9 @@ pub struct StatHypothesisTestMcpRequest {
 
 #[derive(Debug, Clone, Deserialize, Serialize, schemars::JsonSchema)]
 pub struct StatPowerAnalysisMcpRequest {
-    #[schemars(description = "Statistical test type (e.g. two_sample_t, two_proportion_z, one_way_anova).")]
+    #[schemars(
+        description = "Statistical test type (e.g. two_sample_t, two_proportion_z, one_way_anova)."
+    )]
     pub test_type: String,
     #[schemars(description = "Quantity to solve for ('sample_size', 'power', or 'effect_size').")]
     pub solve_for: String,
@@ -104,11 +118,15 @@ pub struct StatPowerAnalysisMcpRequest {
 
 #[derive(Debug, Clone, Deserialize, Serialize, schemars::JsonSchema)]
 pub struct StatCorrelationVifMcpRequest {
-    #[schemars(description = "Dataset input binding object containing dataset_name and parquet_path.")]
+    #[schemars(
+        description = "Dataset input binding object containing dataset_name and parquet_path."
+    )]
     pub input_binding: Value,
     #[schemars(description = "Numeric column names to include in correlation and VIF analysis.")]
     pub columns: Vec<String>,
-    #[schemars(description = "Correlation methods to compute (e.g. ['pearson', 'spearman', 'kendall']).")]
+    #[schemars(
+        description = "Correlation methods to compute (e.g. ['pearson', 'spearman', 'kendall'])."
+    )]
     pub methods: Option<Vec<String>>,
     #[schemars(description = "Optional control columns for partial correlation computation.")]
     pub control_cols: Option<Vec<String>>,
@@ -120,9 +138,13 @@ pub struct StatCorrelationVifMcpRequest {
 
 #[derive(Debug, Clone, Deserialize, Serialize, schemars::JsonSchema)]
 pub struct StatRegressionFitMcpRequest {
-    #[schemars(description = "Dataset input binding object containing dataset_name and parquet_path.")]
+    #[schemars(
+        description = "Dataset input binding object containing dataset_name and parquet_path."
+    )]
     pub input_binding: Value,
-    #[schemars(description = "Regression model family (e.g. ols, huber, glm_binomial, glm_poisson).")]
+    #[schemars(
+        description = "Regression model family (e.g. ols, huber, glm_binomial, glm_poisson)."
+    )]
     pub model_type: String,
     #[schemars(description = "Dependent target column name.")]
     pub target_col: String,
@@ -136,13 +158,17 @@ pub struct StatRegressionFitMcpRequest {
 
 #[derive(Debug, Clone, Deserialize, Serialize, schemars::JsonSchema)]
 pub struct StatTimeseriesAnalyzeMcpRequest {
-    #[schemars(description = "Dataset input binding object containing dataset_name and parquet_path.")]
+    #[schemars(
+        description = "Dataset input binding object containing dataset_name and parquet_path."
+    )]
     pub input_binding: Value,
     #[schemars(description = "Timestamp or sequential time index column name.")]
     pub time_col: String,
     #[schemars(description = "Primary time-series value column name.")]
     pub value_col: String,
-    #[schemars(description = "Optional second series column for spurious cross-series correlation diagnostics.")]
+    #[schemars(
+        description = "Optional second series column for spurious cross-series correlation diagnostics."
+    )]
     pub compare_col: Option<String>,
     #[schemars(description = "Optional seasonal period length.")]
     pub period: Option<usize>,
@@ -160,7 +186,9 @@ pub struct StatTimeseriesAnalyzeMcpRequest {
 pub struct VisualRecommendMcpRequest {
     #[schemars(description = "Registered dataset name in the topology catalog.")]
     pub dataset_name: Option<String>,
-    #[schemars(description = "Optional direct Parquet file path to profile and recommend visuals for.")]
+    #[schemars(
+        description = "Optional direct Parquet file path to profile and recommend visuals for."
+    )]
     pub parquet_path: Option<String>,
     #[schemars(description = "Preferred chart renderer ('vega_lite' or 'echarts').")]
     pub renderer: Option<String>,
@@ -178,7 +206,9 @@ pub struct VisualRenderSpecMcpRequest {
     pub renderer: Option<String>,
     #[schemars(description = "Chart family identifier (e.g. bar, line, scatter, histogram).")]
     pub chart_family: Option<String>,
-    #[schemars(description = "Data binding object specifying dataset, parquet path, SQL, or query plan.")]
+    #[schemars(
+        description = "Data binding object specifying dataset, parquet path, SQL, or query plan."
+    )]
     pub data_binding: Value,
     #[schemars(description = "Renderer-specific visualization specification object.")]
     pub spec: Value,
@@ -190,7 +220,9 @@ pub struct VisualRenderSpecMcpRequest {
 
 #[derive(Debug, Clone, Deserialize, Serialize, schemars::JsonSchema)]
 pub struct TopologyGraphMcpRequest {
-    #[schemars(description = "Topology projection lens ('semantic_3layer', 'er_join', or 'lineage_overlay').")]
+    #[schemars(
+        description = "Topology projection lens ('semantic_3layer', 'er_join', or 'lineage_overlay')."
+    )]
     pub lens: Option<String>,
     #[schemars(description = "Optional source identifier filter.")]
     pub source_id: Option<String>,
@@ -200,7 +232,9 @@ pub struct TopologyGraphMcpRequest {
     pub hops: Option<u8>,
     #[schemars(description = "Optional list of dataset IDs to restrict the subgraph.")]
     pub dataset_ids: Option<Vec<String>>,
-    #[schemars(description = "Optional epistemic status filters (e.g. ['verified', 'empirically_tested']).")]
+    #[schemars(
+        description = "Optional epistemic status filters (e.g. ['verified', 'empirically_tested'])."
+    )]
     pub epistemic_status: Option<Vec<String>>,
     #[schemars(description = "Whether to include Layer 0 field nodes.")]
     pub include_fields: Option<bool>,
@@ -367,12 +401,12 @@ impl DataEngineMcpServer {
                             "missing target_kind ('dataset' or 'join')".to_string(),
                         )
                     })?;
-                let target_id = args
-                    .get("target_id")
-                    .and_then(|v| v.as_str())
-                    .ok_or_else(|| {
-                        VisualsError::InvalidVisualSpec("missing target_id".to_string())
-                    })?;
+                let target_id =
+                    args.get("target_id")
+                        .and_then(|v| v.as_str())
+                        .ok_or_else(|| {
+                            VisualsError::InvalidVisualSpec("missing target_id".to_string())
+                        })?;
                 match target_kind {
                     "dataset" => {
                         let resp = build_dataset_anatomy(
