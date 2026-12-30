@@ -69,3 +69,4 @@ EXPOSE 8080 8079
 
 ENTRYPOINT ["/usr/local/bin/de-be"]
 CMD ["start"]
+# ci bump
