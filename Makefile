@@ -71,6 +71,9 @@ setup-sandbox-venv:
 		python3 -m venv .venv-sandbox && .venv-sandbox/bin/pip install -r de-be-container/requirements-sandbox.txt; \
 	fi
 
+lint:
+	cd de-be-container && cargo fmt --check && cargo clippy --all-targets -- -D warnings
+
 test: test-be
 
 test-be:
