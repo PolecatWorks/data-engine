@@ -232,9 +232,9 @@ spec:
     - "/bin/bash"
     - "-c"
     - |
-      BACKEND_SHA=$(git log -1 --format=%H -- de-be-container/ .github/workflows/de-be-docker-publish.yml)
-      MAIN_SHA=$(git log -1 --format=%H origin/main -- de-be-container/ .github/workflows/de-be-docker-publish.yml 2>/dev/null || echo "")
-      HAS_UNCOMMITTED=$(git status --porcelain -- de-be-container/ .github/workflows/de-be-docker-publish.yml)
+      BACKEND_SHA=$(git log -1 --format=%H -- de-be-container/ .github/workflows/merge_group.yaml)
+      MAIN_SHA=$(git log -1 --format=%H origin/main -- de-be-container/ .github/workflows/merge_group.yaml 2>/dev/null || echo "")
+      HAS_UNCOMMITTED=$(git status --porcelain -- de-be-container/ .github/workflows/merge_group.yaml)
       if [ -n "$HAS_UNCOMMITTED" ] || [ "$BACKEND_SHA" != "$MAIN_SHA" ]; then
         IMAGE="ghcr.io/polecatworks/data-engine-be"
         TAG="sha-$BACKEND_SHA"
@@ -261,9 +261,9 @@ spec:
     - "/bin/bash"
     - "-c"
     - |
-      FRONTEND_SHA=$(git log -1 --format=%H -- de-fe-container/ .github/workflows/de-fe-docker-publish.yml)
-      MAIN_SHA=$(git log -1 --format=%H origin/main -- de-fe-container/ .github/workflows/de-fe-docker-publish.yml 2>/dev/null || echo "")
-      HAS_UNCOMMITTED=$(git status --porcelain -- de-fe-container/ .github/workflows/de-fe-docker-publish.yml)
+      FRONTEND_SHA=$(git log -1 --format=%H -- de-fe-container/ .github/workflows/merge_group.yaml)
+      MAIN_SHA=$(git log -1 --format=%H origin/main -- de-fe-container/ .github/workflows/merge_group.yaml 2>/dev/null || echo "")
+      HAS_UNCOMMITTED=$(git status --porcelain -- de-fe-container/ .github/workflows/merge_group.yaml)
       if [ -n "$HAS_UNCOMMITTED" ] || [ "$FRONTEND_SHA" != "$MAIN_SHA" ]; then
         IMAGE="ghcr.io/polecatworks/data-engine-fe"
         TAG="sha-$FRONTEND_SHA"
